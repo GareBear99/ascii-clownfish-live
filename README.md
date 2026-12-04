@@ -126,6 +126,11 @@ and a half seconds. They are drawn as the same little dots as the
 plankton, so they look alike. But the plankton hangs in the water and
 flashes as he passes; the trail is sparks off his own tail.
 
+And the glow dots are all through the water, around the minnows and the
+clownfish alike, lighting up as they pass.
+
+![The plankton all through the water in the whole reef](live-clownfish-reef.gif)
+
 ## What the fish sees
 
 The fish sees now, out of its own eyes. This is a slice of its eye view as
@@ -352,6 +357,7 @@ morsels it ate. Two different seeds must give two different swims.
 - `live-clownfish-eat.gif` — the fish eating, out in open water (its eat view)
 - `live-clownfish-minnows.gif` — the minnow school, darting together (the newest addition to the aquarium)
 - `live-clownfish-plankton.gif` — the plankton, flashing as the fish rushes by (the glow dots in the water)
+- `live-clownfish-reef.gif` — the whole reef, the plankton all through the water around the minnows and the clownfish
 - `choice_check.py` — the choice distribution check (long run + memory round-trip)
 - `choice_moments.py` — find the choice moments in a long run (ignores, passes, give-ups)
 - `render_choice_gif.py` — render the choice GIF (finds a window with an ignore + a hunt)
