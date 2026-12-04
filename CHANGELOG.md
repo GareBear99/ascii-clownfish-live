@@ -25,6 +25,11 @@ first-person view from the fish's own eyes, and its own fins are never in
 it. The fix is also applied to the laptop ladder zips for every earlier
 version (v1.0.0–v1.3.0), so no version shows the old dark fins.
 
+Memory — UNCHANGED by this fix. The fin fix is a rendering fix only: it
+does not add, remove, or change any memory. The rate stays at the v1.3.0
+level: about 30,100 records a day at 24/7, about 660 MB a year at 24/7, a
+1 TB drive lasts about 1,400 years at 24/7.
+
 Nothing else changed: the fish still swims free, remembers, sees, and
 chooses, exactly as in v1.3.0.
 
@@ -49,6 +54,23 @@ Every choice is recorded in `fish-life.jsonl` as a memory, so its choices
 shape its future choices. The HUD shows the choice as a third line, in warm
 amber: what it chose, and why.
 
+Memory — the rate roughly DOUBLED, because choices are memories too. Every
+choice is a `choice` event in the life file, and every hunt outcome is a
+`choice_outcome` event (paid or not), so the fish remembers what it chose,
+not just what happened to it. Measured in a 10-minute run: 209 records in
+600 seconds.
+
+- About 30,100 records a day running 24/7.
+- Each record about 59 B as JSON, so about 660 MB a year at 24/7.
+- On a 1 TB drive, its memory lasts about 1,400 years at 24/7.
+- (v1.1.0 was about 15,120 records a day and 323 MB a year — the choices
+  added about as many records again as the eats, rests and mode changes
+  already made.)
+
+In that 10-minute run it saw food 14 times, hunted 10, ignored 4; rested
+11 times, passed the anemone by 8. A fish that hunts every time it sees
+food is not choosing — it is still forced. This one is not.
+
 ## v1.2.0 — the fish sees
 
 The fish sees now, out of its own eyes. A first-person view from its eye
@@ -64,6 +86,12 @@ image is exactly what the fish saw, hash-checked. See `VISION-RUNE.md`.
 New command: `python3 live_clownfish.py vision 12.0 eye.png --seed 1`
 renders the eye view and saves the rune record next to it as `eye.json`.
 
+Memory — UNCHANGED by vision. The eye views are rendered on demand and
+are NOT saved as memories: nothing about what the fish sees goes into the
+life file. The memory rate stays exactly at the v1.1.0 level: about 15,120
+records a day at 24/7, about 323 MB a year at 24/7, a 1 TB drive lasts
+about 2,900 years at 24/7.
+
 ## v1.1.0 — the fish remembers
 
 The fish remembers. Every time it eats, rests somewhere, or changes what
@@ -76,9 +104,21 @@ most). When you close it and open it tomorrow, it is the same fish, just
 older. The HUD shows how many memories it has, how old it is, and where
 its favourite rest spot is.
 
-Measured: about 15,000 memories a day running 24/7 (about 5,000 a day at
-8 hours a day), about 323 MB a year at 24/7 — on a 1 TB drive its memory
-lasts about 2,900 years at 24/7.
+Memory — measured from the live sim, not guessed. In a 120-second run it
+recorded 21 memories.
+
+- About 15,120 records a day running 24/7 (about 5,040 a day at 8 hours
+  a day).
+- Each record about 59 B as JSON (smallest 35 B, largest 65 B), so about
+  323 MB a year at 24/7 (about 108 MB a year at 8 hours a day).
+- On a 1 TB drive, its memory lasts about 2,900 years at 24/7 (about
+  8,800 years at 8 hours a day).
+- By kind, mode changes dominate: in that 120-second sample, 13 fish_mode
+  (it changed what it was doing), 4 morsel_spawn, 3 morsel_eaten,
+  1 morsel_faded.
+- Compression does NOT help: the deflated mean is 62 B, bigger than the
+  59 B plain — the zip overhead is bigger than the savings on records
+  this small. So the life file stays plain JSON, one record per line.
 
 ## v1.0.0 — the working original
 
@@ -96,3 +136,6 @@ ARC room (16 entities, exported as AI-readable JSON).
 
 Run it: `cd ascii-clownfish-live && sh run-live.sh`, then fullscreen the
 terminal. Ctrl+C stops it.
+
+Memory — none. This version has no memory: 0 records, nothing stored, the
+fish starts fresh every run. What it did yesterday is gone.
