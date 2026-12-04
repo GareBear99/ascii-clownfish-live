@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Reef Code</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="window" id="window">
+    <div class="titlebar">
+      <div class="dots">
+        <button class="dot close" id="dot-close" title="Close" aria-label="Close"></button>
+        <button class="dot min" id="dot-min" title="Minimise" aria-label="Minimise"></button>
+        <button class="dot max" id="dot-max" title="Full screen (f)"
+          aria-label="Full screen" aria-pressed="false"></button>
+      </div>
+      <div class="title">The Reef Code</div>
+      <div class="badge">minnow build</div>
+    </div>
+
+    <main class="main">
+      <div class="scene-wrap" id="scene-wrap">
+        <canvas id="scene" width="1080" height="1296"></canvas>
+        <div class="note" id="note">tail — Hz&nbsp;&nbsp;&nbsp;speed —&nbsp;&nbsp;&nbsp;chars —</div>
+        <div class="handle" id="handle">@ascii.lab</div>
+      </div>
+
+      <div class="code-panel" id="code-panel" aria-label="Code driving the picture"></div>
+    </main>
+
+    <div class="controls">
+      <div class="group" role="group" aria-label="Camera">
+        <button data-camera="clownfish" title="Clownfish camera (1)">clownfish</button>
+        <button data-camera="minnows" class="active" title="Minnows camera (2)">minnows</button>
+        <button data-camera="full" title="Full reef camera (3)">full</button>
+      </div>
+      <div class="group" role="group" aria-label="Zoom">
+        <button id="btn-zoom-out" title="Zoom out (−)">−</button>
+        <button id="btn-zoom-reset" class="count zoom-value"
+          title="Zoom — click to reset to 100%">100%</button>
+        <button id="btn-zoom-in" title="Zoom in (+)">+</button>
+      </div>
+      <div class="group">
+        <button id="btn-code" class="active" title="Code panel (c)">code</button>
+        <button id="btn-pause" title="Pause (space)">pause</button>
+      </div>
+      <div class="group" aria-label="Minnows">
+        <button id="btn-minnow-minus" title="One fewer minnow">−</button>
+        <span class="count" id="minnow-count">7 minnows</span>
+        <button id="btn-minnow-plus" title="One more minnow">+</button>
+      </div>
+      <button id="btn-theme" title="Theme — black glass / bright glass (t)"
+        aria-pressed="false">black</button>
+      <button id="btn-jellyfish" disabled
+        title="Trading the clownfish out with his jellyfish — the coming build">
+        jellyfish · coming
+      </button>
+    </div>
+    <div class="status" id="status">connecting to the reef…</div>
+  </div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -2,7 +2,9 @@
 
 A live ASCII clownfish, with a school of minnows now. Not a video. The fish
 swims on its own in a room, it never repeats, and every time you run it is a
-different swim.
+different swim. Now he has a window of his own: **The Reef Code**, a
+complete-glass app — black glass, phone-sized windowed, fullscreen when you
+want the whole screen.
 
 ## What this is
 
@@ -46,7 +48,8 @@ the glow dots that light up as a fish rushes by. And when the clownfish
 swims fast he sheds a wake behind his tail, sparks that drift and fade.
 
 And down on the sand a starfish is coming soon — he starts as a cube on
-his bed and grows his arms as he feeds, until he is grown.
+his bed and grows his arms as he feeds, until he is grown. A jellyfish is
+coming too: her toggle is already in The Reef Code window, waiting.
 
 It lasts. The clownfish makes about 30,100 memories a day if he runs all
 day and night, each one about 60 bytes, about 660 MB a year — a 1 TB drive
@@ -130,7 +133,7 @@ python3 reef.py live --camera minnows
 ```
 
 The room has seven minnows and the one clownfish — just the two of them in
-there. That is the v1.4.0 minnow build: clownfish and school, plankton
+there. That is the minnow build: clownfish and school, plankton
 and wake, and nothing else in the room yet.
 
 ### The plankton in the water
@@ -313,6 +316,52 @@ own toggle the same way: `--depth-dark 0` turns the darkening off,
 `--depth-dark 0.15` halves it. Both toggles also work on single frames.
 See `README-LIVE.md` for the full note.
 
+## The Reef Code — the glass window
+
+The reef has a window now. **The Reef Code** is a clean app window of its
+own — not a browser tab — in complete glass like a Lucid / Warp terminal:
+titlebar, scene, code panel and controls all one glass section, the fish
+painted in letters over it. **Black glass is the default**; a theme button
+(or the `t` key) switches to the bright glass theme, and it remembers your
+choice.
+
+![The Reef Code, black glass fullscreen](reef-code-black-glass.png)
+
+Windowed, it is phone-sized. Click the green button and it fills the whole
+screen — the engine widens its grid to the display, so fullscreen is the
+whole reef wide, not a phone column in black margins. Zoom in and out with
+the `−` / `100%` / `+` buttons (40%–300%; zoomed out the glow shrinks with
+the fish, so the letters stay crisp). Cameras for the clownfish, the
+minnow school, or the whole reef pulled back; code panel, pause, minnow
+count; keyboard for all of it (`1`/`2`/`3`, `+`/`−`/`0`, `c`, `t`, `f`,
+space). Camera, zoom, code and theme persist between launches.
+
+![The Reef Code live, black glass](reef-code-black-glass.gif)
+
+It is faster now, too. Triple atomic buffer SPSC everything: the clownfish
+is one unit, the minnow school is one unit with its one memory bank. Frames
+publish into a triple buffer and the window always takes the latest
+complete frame — nothing queues, nothing tears, nothing leaks. Glyph
+painting has a compiled native hot path with an exact Python fallback:
+measured grid paint went from about 156 ms to about 95 ms a frame, roughly
+6 to 11 frames a second, with a bit-identical picture.
+
+Run it (Python 3 + numpy + Pillow, Node.js for the shell):
+
+```sh
+cd reef-code/electron
+npm install
+npm start
+```
+
+On a Mac, `sh reef-code/setup-reef-code-mac.sh` puts a **The Reef Code.app**
+launcher with its icon on your Desktop. Honest limit: this release ships
+the app as source — no signed installers yet. The packaging configuration
+is in `reef-code/electron/package.json`; until installers land, `npm
+install && npm start` is the way in, and the sidecar alone
+(`python3 reef-code/app/reef_server.py`) runs the same glass UI anywhere
+Python does. See `reef-code/README.md`.
+
 ## Run it (Mac)
 
 1. Get it. Open Terminal and run:
@@ -392,6 +441,8 @@ morsels it ate. Two different seeds must give two different swims.
 - `reef.py` — the minnow build: the school, its one memory bank, collective feeding, plankton fallback (clownfish + minnows only)
 - `reef-counts.json` — how many minnows (7) and clownfish (1) the reef starts with
 - `run-reef-live.sh` — launcher for the reef (installs numpy + Pillow on first run if needed)
+- `reef-code/` — The Reef Code: the complete-glass app window (Electron shell + Python sidecar, black/bright glass, zoom, fullscreen, triple-buffer SPSC speed) — see `reef-code/README.md`
+- `reef-code-black-glass.png` / `reef-code-black-glass.gif` — The Reef Code in black glass, fullscreen and live
 - `fish_vision.py` — the fish's vision: its eye view + the Vision Rune formula
 - `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
 - `assets/IMG-VISION-001.png` — the picture bound to the rune, the picture that describes how we gave the fish vision
@@ -457,6 +508,18 @@ top of it.
 Thank you to sapozhkov for making the original and sharing the code.
 
 ## Versions
+
+- v1.5.0 — The Reef Code. The minnow build gets its glass window: a clean
+  app window (no browser), complete black glass by default with a bright
+  glass theme option, phone-sized windowed and true fullscreen, zoom
+  buttons with crisp zoom-out, cameras, keyboard, settings that persist,
+  icon and a Mac Desktop launcher. Triple atomic buffer SPSC speed
+  (clownfish one unit, minnows one bank) with a compiled native paint hot
+  path: grid paint about 156 ms → 95 ms, roughly 6 → 11 fps, bit-identical.
+  Memory unchanged: clownfish about 660 MB a year, minnow bank about
+  1.8 GB a year, together about 2.5 GB a year, a 1 TB drive about 400
+  years. Starfish and jellyfish still coming. App ships as source, no
+  signed installers yet.
 
 - v1.4.0 — the minnows. A school of seven, one shared memory bank, collective feeding (the whole school pings the food piece to devour it; whoever missed it grazes plankton), plankton and wake in the water. Memory: clownfish about 30,100 records a day, about 660 MB a year; minnow bank about 50,000 a day, about 1.8 GB a year (feeding receipts add a little); together about 2.5 GB a year, a 1 TB drive lasts about 400 years.
 

@@ -3,6 +3,52 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.5.0 — The Reef Code
+
+The minnow build gets its window. **The Reef Code** is a complete-glass app
+window — like a Lucid / Warp terminal, one unified glass section: titlebar,
+scene, code panel and controls all glass, the clownfish and his minnows
+painted in letters over it. It is a clean app window of its own, not a
+browser tab.
+
+Black glass is the default. The bright glass is still there as a theme
+option — the theme button or the `t` key switches, and the choice is
+remembered. Windowed, the app is phone-sized; the green button takes it
+fullscreen and it fills the whole screen, the engine widening its glyph
+grid to the display instead of sitting as a phone column in black margins.
+
+Zoom in and out with the `−` / `100%` / `+` buttons, 40% to 300%, click the
+percent or press `0` to reset. Zoomed out, the glow shrinks with the fish
+so the letters stay crisp instead of washing out. Cameras (clownfish /
+minnows / full), code panel, pause, minnow count, and keyboard for all of
+it; camera, zoom, code and theme persist across launches. It has its own
+icon, and on a Mac `sh reef-code/setup-reef-code-mac.sh` puts a
+**The Reef Code.app** launcher on the Desktop.
+
+Faster, too: triple atomic buffer SPSC everything. The clownfish is one
+unit, the minnow school is one unit with its one collective memory bank;
+each has a triple-buffer snapshot channel and a bounded tick ring, frames
+publish latest-complete-wins, and commands ride a bounded ring — nothing
+queues up, nothing tears, nothing leaks. Glyph painting has a compiled
+native hot path (built on first run where a compiler is available) with an
+exact Python fallback. Measured: grid paint median about 155.6 ms in Python
+to about 94.6 ms native, roughly 6 to 11 frames a second paint-only, and
+the native picture is bit-identical — same letters, same ink.
+
+Run it with `cd reef-code/electron && npm install && npm start` (Python 3 +
+numpy + Pillow, Node.js for the shell), or the sidecar alone anywhere
+Python runs. Honest limit: the app ships as source in this release, no
+signed installers yet; the packaging configuration is in
+`reef-code/electron/package.json`.
+
+Same room as v1.4.0: one clownfish, seven minnows, one bank, collective
+feeding, plankton and wake, nothing else in the room yet. A starfish is
+still coming soon, and the jellyfish toggle waits in the window for her
+coming build. Memory unchanged: clownfish about 30,100 records a day,
+about 660 MB a year; minnow bank about 50,000 a day, about 1.8 GB a year
+(feeding receipts add a little); together about 2.5 GB a year, and a 1 TB
+drive holds about 400 years of the room.
+
 ## v1.4.0 — the minnows
 
 The clownfish is not alone now. A school of seven minnows swims with him:

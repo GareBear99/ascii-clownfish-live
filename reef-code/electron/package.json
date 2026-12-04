@@ -1,0 +1,66 @@
+{
+  "build": {
+    "appId": "com.garebearproductionz.thereefcode",
+    "extraResources": [
+      {
+        "from": "sidecar-dist",
+        "to": "sidecar"
+      }
+    ],
+    "files": [
+      "main.js",
+      "preload.js"
+    ],
+    "linux": {
+      "category": "Game",
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "AppImage"
+        }
+      ]
+    },
+    "mac": {
+      "category": "public.app-category.entertainment",
+      "target": [
+        {
+          "arch": [
+            "x64",
+            "arm64"
+          ],
+          "target": "dmg"
+        }
+      ]
+    },
+    "productName": "The Reef Code",
+    "win": {
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "nsis"
+        }
+      ]
+    },
+    "icon": "../assets/icon.png"
+  },
+  "description": "The Reef Code \u2014 the reef family in a complete-glass Lucid/Warp terminal window.",
+  "devDependencies": {
+    "electron": "^28.2.0",
+    "electron-builder": "^24.9.1"
+  },
+  "main": "main.js",
+  "name": "the-reef-code",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder",
+    "dist:linux": "electron-builder --linux --x64",
+    "dist:mac": "electron-builder --mac --x64 --arm64",
+    "dist:win": "electron-builder --win --x64",
+    "start": "electron ."
+  },
+  "version": "1.5.0"
+}
