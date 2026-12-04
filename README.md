@@ -62,6 +62,33 @@ the room.
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
 
+## v1.1.0 — the fish remembers
+
+The fish has a memory now. Every time it eats, rests somewhere, or changes
+what it is doing, that is a memory, and it is saved in `fish-life.jsonl` next
+to the program. One record per line, about 60 bytes each, kept forever —
+nothing is ever deleted. A fish running all day and night makes about 323 MB
+of memories a year.
+
+It does not just store them. It uses them:
+
+- When it goes looking for food, it checks the spots where food appeared
+  before first, instead of wandering at random.
+- It has a favourite rest spot — the place it has rested at most — and it goes
+  back there to rest.
+
+And it lives on. When you close it and open it tomorrow, it is the same fish,
+just older, with yesterday still in it. The top of the screen shows what it
+remembers: how many memories it has, how old it is in total, and where its
+favourite rest spot is.
+
+On a first run there are no memories yet, so it behaves exactly as v1.0.0
+did. The memory grows from there.
+
+No talking, no full AI brain, no other fish. It is still the little rule
+brain, just with a memory that never gets wiped. The brain that learns and
+talks comes later.
+
 ## Check that it is really free
 
 ```sh
@@ -129,5 +156,6 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Status
 
+v1.1.0 — the fish remembers (memory + a life that carries over).
 v1.0.0 — the working original live fish. The video version (the fixed
 22-second loop as a Mac background) is separate.

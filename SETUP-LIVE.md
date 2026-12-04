@@ -30,6 +30,19 @@ shows up it goes for it flat out and eats it. The anemone's arms bend and
 light up when the fish brushes past them. The bottom of the screen shows the
 code that is driving the picture right now.
 
+The top of the screen shows what the fish remembers: how many memories it
+has, how old it is, and where its favourite rest spot is.
+
+## He remembers you (well, his life)
+
+The fish has a memory now. Everything he does — eating, resting, changing
+what he is doing — is saved in a file called `fish-life.jsonl` in the same
+folder. It never gets deleted. So when you close him and open him tomorrow,
+he is the same fish, just a day older, with yesterday still in him. He
+checks the spots where food showed up before first, and he goes back to the
+resting spot he likes most. On the very first run he has no memories yet, so
+he swims like he always did, and the memory grows from there.
+
 ## If it is choppy
 
 That is your Mac's speed, not the fish. The fish still swims at the right
@@ -50,3 +63,4 @@ Everything is in the folder `ascii-clownfish-live` in your home folder:
 - `terminal_player.py` — the thing that draws it in the Terminal
 - `run-live.sh` — the launcher you run
 - `README-LIVE.md` — the short technical notes
+- `fish-life.jsonl` — the fish's life (appears after the first run; his memories — do not delete it, it is him)

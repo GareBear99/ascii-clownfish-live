@@ -848,6 +848,15 @@ def grid(t, rows):
         shafts(chars, ink, t, scale, cam_x + lead + 1.6 * swing, mid_y)
     if FX["prey"]:
         draw_prey(chars, ink, zbuf, t, lambda v: project(view(v)))
+    # the memory, as a line at the top: how many memories, how old the fish is,
+    # and where its favourite rest spot is. It is part of the grid, so it shows
+    # in the terminal and in the rendered frames.
+    fav = st["fav_rest"]
+    fav_txt = f"{fav[0]:.1f}, {fav[1]:.1f}, {fav[2]:.1f}" if fav is not None else "none yet"
+    mem = f"memories {st['memories']}  |  age {fmt_age(st['age'])}  |  favourite rest {fav_txt}"
+    for c, ch in enumerate(mem[:COLS]):
+        chars[0, c] = glyph_id(ch)
+        ink[0, c] = np.array([120, 132, 150]) / 255
     return chars, ink
 
 
@@ -970,6 +979,11 @@ class LiveFish:
         wag = 0.05 * (0.4 + self.e) * np.sin(self.phi + 0.8)
         return self.p.copy(), np.pi - self.a + wag, -self.th
 
+    def rest_target(self, sim):
+        # where it goes to rest: its favourite spot, if it has one, else the anemone
+        fav = sim.life.favorite_rest() if sim.life is not None else None
+        return fav if fav is not None else self.ANEMONE_REST
+
     def speed(self):
         return abs(self.v)
 
@@ -994,7 +1008,12 @@ class LiveFish:
             self.mode_t = 20.0
             self.stare_t = PREY_PAUSE
             self.want = 2.1
-        sim.room.receipt(sim.time, "fish_mode", frm=old, to=mode)
+        # the memory records where it rests, so the fish can have a favourite spot
+        if mode == "rest":
+            sim.room.receipt(sim.time, "fish_mode", frm=old, to=mode,
+                             pos=[round(float(x), 2) for x in self.p])
+        else:
+            sim.room.receipt(sim.time, "fish_mode", frm=old, to=mode)
 
     def step(self, dt, sim):
         rng = self.rng
@@ -1013,8 +1032,16 @@ class LiveFish:
             else:
                 self.mode_t = rng.uniform(4.0, 9.0)
                 self.want = rng.uniform(0.5, 0.8)
+                # the memory: half the time, instead of wandering at random, it
+                # goes to check the place food appeared most recently
+                spot = sim.life.food_spot() if sim.life is not None else None
+                if spot is not None and rng.random() < 0.5:
+                    to = spot - self.p
+                    d = max(np.linalg.norm(to), 1e-6)
+                    self.cruise_a = np.arctan2(to[2], to[0])
+                    self.cruise_th = np.arcsin(np.clip(to[1] / d, -0.6, 0.6))
         elif self.mode == "to_anemone":
-            if np.linalg.norm(self.p - self.ANEMONE_REST) < 0.25:
+            if np.linalg.norm(self.p - self.rest_target(sim)) < 0.25:
                 self._set_mode(sim, "rest")
                 self.rest_t = rng.uniform(2.0, 5.0)
             elif self.mode_t <= 0:
@@ -1030,7 +1057,7 @@ class LiveFish:
         if self.mode == "cruise":
             want_a, want_th, want = self.cruise_a, self.cruise_th, self.want
         elif self.mode == "to_anemone":
-            to = self.ANEMONE_REST - self.p
+            to = self.rest_target(sim) - self.p
             d = max(np.linalg.norm(to), 1e-6)
             want_a = np.arctan2(to[2], to[0])
             want_th = np.arcsin(np.clip(to[1] / d, -0.6, 0.6))
@@ -1104,17 +1131,140 @@ class LiveCamera:
         self.zoom += (target - self.zoom) * dt / 1.0
 
 
+LIFE_FILENAME = "fish-life.jsonl"   # the fish's life, next to this script
+
+
+def fmt_age(seconds):
+    # a friendly age: 45s, 12m, 2h14m, 3d 5h. Round first: the sim clock is
+    # 1/60 s steps, so a time can be 119.999... and int() would call it 1m.
+    seconds = max(0, int(round(seconds)))
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m"
+    if seconds < 86400:
+        return f"{seconds // 3600}h{seconds % 3600 // 60:02d}m"
+    return f"{seconds // 86400}d {seconds % 86400 // 3600}h"
+
+
+class FishLife:
+    """The fish's memory. One JSON record per line, append-only, never deleted
+    (LLMBuilder longevity: hot, warm, archive — and the archive lives forever).
+    Each record is a receipt — a mode change, a morsel spawn, a morsel eaten,
+    a morsel faded — with an absolute life time (lt): the total seconds the
+    fish has lived, across runs. The fish reads its own memories to decide:
+    it checks the spots where food appeared before, and it rests at the spot
+    it has rested at most. A plain file is enough: a record is about 60 bytes,
+    so a fish running all day and night makes about 323 MB a year."""
+
+    def __init__(self, path=None):
+        self.path = path
+        self.base = 0.0      # seconds lived before this run (loaded from the file)
+        self.count = 0       # memories in the file, loaded + new
+        self.food = {}       # rounded spawn pos -> {"n": times food appeared, "lt": last seen}
+        self.rests = {}      # rounded rest pos -> times it rested there
+        self._fh = None
+        if path is not None:
+            self.load()
+            self._fh = open(path, "a", encoding="utf-8")
+
+    def load(self):
+        # read the life once: count the memories, find the age, rebuild the
+        # food spots and the rest spots. A torn line from a crash is skipped.
+        try:
+            with open(self.path, encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        r = json.loads(line)
+                    except ValueError:
+                        continue
+                    ev = r.get("event")
+                    lt = float(r.get("lt", 0.0))
+                    if lt > self.base:
+                        self.base = lt
+                    # a checkpoint is bookkeeping, not a memory: it keeps the age
+                    # accurate, but it is not counted and it is not a food/rest spot
+                    if ev == "checkpoint":
+                        continue
+                    self.count += 1
+                    if ev == "morsel_spawn" and r.get("pos") is not None:
+                        key = tuple(round(float(x), 1) for x in r["pos"])
+                        slot = self.food.setdefault(key, {"n": 0, "lt": 0.0})
+                        slot["n"] += 1
+                        slot["lt"] = max(slot["lt"], lt)
+                    elif ev == "fish_mode" and r.get("to") == "rest" and r.get("pos") is not None:
+                        key = tuple(round(float(x), 1) for x in r["pos"])
+                        self.rests[key] = self.rests.get(key, 0) + 1
+        except FileNotFoundError:
+            pass   # first run: no life yet, the fish starts fresh
+
+    def record(self, lt, t, event, **kw):
+        # append one memory, now, and flush it — so a crash does not wipe it.
+        rec = {"lt": round(float(lt), 3), "t": round(float(t), 3), "event": event, **kw}
+        if self._fh is not None:
+            self._fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+            self._fh.flush()
+        self.count += 1
+        if event == "morsel_spawn" and kw.get("pos") is not None:
+            key = tuple(round(float(x), 1) for x in kw["pos"])
+            slot = self.food.setdefault(key, {"n": 0, "lt": 0.0})
+            slot["n"] += 1
+            slot["lt"] = max(slot["lt"], lt)
+        elif event == "fish_mode" and kw.get("to") == "rest" and kw.get("pos") is not None:
+            key = tuple(round(float(x), 1) for x in kw["pos"])
+            self.rests[key] = self.rests.get(key, 0) + 1
+
+    def age_now(self, sim_time):
+        # how long the fish has lived in total: before this run + this run
+        return self.base + sim_time
+
+    def checkpoint(self, sim_time):
+        # save the age now, so a crash does not lose it: the age is only as
+        # fresh as the last memory, and memories can be minutes apart. This is
+        # bookkeeping, not a memory, so it does not add to the count.
+        if self._fh is None:
+            return
+        lt = round(float(self.base + sim_time), 3)
+        self._fh.write(json.dumps({"lt": lt, "t": round(float(sim_time), 3),
+                                   "event": "checkpoint"}, separators=(",", ":")) + "\n")
+        self._fh.flush()
+
+    def food_spot(self):
+        # the place food appeared most recently — where the fish checks first
+        if not self.food:
+            return None
+        key = max(self.food, key=lambda k: self.food[k]["lt"])
+        return np.array(key, float)
+
+    def favorite_rest(self):
+        # the place it has rested at most
+        if not self.rests:
+            return None
+        key = max(self.rests, key=lambda k: self.rests[k])
+        return np.array(key, float)
+
+    def close(self):
+        if self._fh is not None:
+            self._fh.flush()
+            self._fh.close()
+            self._fh = None
+
+
 class Room:
     """The live room, in ARC-Room shape: entities with id, name, position,
     rotation, scale, tags, bounds and visible, plus a receipt log. Exported
     as AI-readable JSON, like ARC-Room's scene export."""
 
-    def __init__(self):
+    def __init__(self, life=None):
         self.units = "meters"
         self.grid_size = 1
         self.bounds = [4.4, 1.9, 2.3]          # extents of the swim volume
         self.objects = {}
         self.receipts = []
+        self.life = life
         self._register_static()
 
     def _entity(self, eid, name, pos, rot, tags, half, visible=True):
@@ -1148,6 +1298,10 @@ class Room:
     def receipt(self, t, event, **kw):
         self.receipts.append({"t": round(float(t), 3), "event": event, **kw})
         del self.receipts[:-100]
+        # the memory: the same receipt, kept forever in the life file, with
+        # an absolute life time (lt) so it survives restarts
+        if self.life is not None:
+            self.life.record(self.life.base + t, t, event, **kw)
 
     def update(self, sim):
         f = sim.fish
@@ -1181,16 +1335,20 @@ class LiveSim:
     that comes and goes, and the room that holds them all. Stepped in real
     time, one 1/60 s step at a time. Nothing is precomputed, nothing loops."""
 
-    def __init__(self, seed=None):
+    def __init__(self, seed=None, life_path=None):
         self.rng = np.random.default_rng(seed)
         self.time = 0.0
+        # the fish's life: its memory. A path means it is kept in a file and
+        # survives restarts; None means it lives only in memory (for tests).
+        self.life = FishLife(life_path)
         self.fish = LiveFish(self.rng)
         self.anemone = Anemone(LAYOUT_WEED)
         self.camera = LiveCamera(self.fish)
-        self.room = Room()
+        self.room = Room(life=self.life)
         self.morsel = None
         self.morsel_eaten = None
         self.next_morsel_at = 8.0 + self.rng.uniform(0, 10.0)
+        self._last_checkpoint = 0.0
         # let the arms settle into the surge before the first frame
         place, yaw, roll = self.fish.pose()
         for _ in range(WARM):
@@ -1235,6 +1393,15 @@ class LiveSim:
         self.camera.step(dt, self.fish)
         self.room.update(self)
         self.time += dt
+        # save the age every minute, so a crash loses at most a minute of life
+        if self.time - self._last_checkpoint >= 60.0:
+            self.life.checkpoint(self.time)
+            self._last_checkpoint = self.time
+
+    def close(self):
+        # save the age now, then close the life file
+        self.life.checkpoint(self.time)
+        self.life.close()
 
     def advance_to(self, t):
         while self.time < t - 1e-9:
@@ -1256,6 +1423,7 @@ class LiveSim:
         # same keys the original's precomputed track returned, so fish(),
         # grid(), frame() and panel() work unchanged — but every value is live
         f, c, m = self.fish, self.camera, self.morsel
+        fav = self.life.favorite_rest() if self.life is not None else None
         return {"place": f.p.copy(), "a": f.a, "th": f.th, "v": f.v,
                 "speed": f.speed(), "e": f.e, "phi": f.phi, "hz": f.hz,
                 "spin": f.spin, "slowing": f.slowing,
@@ -1264,15 +1432,20 @@ class LiveSim:
                 "section": self.section(),
                 "prey": m["pos"].copy() if m is not None else f.p.copy(),
                 "food": m["age"] if m is not None else -1.0,
-                "mark": f.mode_code}
+                "mark": f.mode_code,
+                # the memory, for the HUD: how many memories, how old the fish
+                # is in total, and where its favourite rest spot is
+                "memories": self.life.count if self.life is not None else 0,
+                "age": self.life.age_now(self.time) if self.life is not None else self.time,
+                "fav_rest": fav}
 
 
-def verify(seconds=70, seed=None, outdir="verify"):
+def verify(seconds=70, seed=None, outdir="verify", life_path=None):
     """Headless proof that the fish moves freely: run the sim, sample where
     the fish is every half second, render frames at several times, and check
     that where it is never repeats on a 22-second cycle."""
     global SIM
-    SIM = LiveSim(seed=seed)
+    SIM = LiveSim(seed=seed, life_path=life_path)
     os.makedirs(outdir, exist_ok=True)
     frame_times = [0.0, 10.0, 22.0, 30.0, 44.0, 60.0]
     positions = []
@@ -1348,6 +1521,8 @@ def main():
     live = sub.add_parser("live", help="Run the live simulation fullscreen in an ANSI terminal")
     live.add_argument("--seed", type=int, default=None, help="Random seed (omit for a different swim every run)")
     live.add_argument("--hours", type=float, default=24.0, help="How long to run (default 24h; Ctrl+C stops it)")
+    live.add_argument("--life", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), LIFE_FILENAME),
+                      help="Where the fish's life is kept (default: fish-life.jsonl next to this file)")
     png = sub.add_parser("png", help="Render one frame after running the live sim to a time")
     png.add_argument("time", type=float, help="Sim seconds to run before rendering")
     png.add_argument("output")
@@ -1357,18 +1532,22 @@ def main():
     ver.add_argument("--seconds", type=float, default=70)
     ver.add_argument("--seed", type=int, default=None)
     ver.add_argument("--out", default="verify")
+    ver.add_argument("--life", default=None, help="Life file to use (default: none, the memory lives only in memory)")
     args = parser.parse_args()
     global SIM
     if args.cmd == "live":
-        SIM = LiveSim(seed=args.seed)
+        SIM = LiveSim(seed=args.seed, life_path=args.life)
         from terminal_player import play_terminal
 
-        play_terminal(lambda t: grid(t, ROWS_CODE), fps=FPS, duration=args.hours * 3600)
+        try:
+            play_terminal(lambda t: grid(t, ROWS_CODE), fps=FPS, duration=args.hours * 3600)
+        finally:
+            SIM.close()
     elif args.cmd == "png":
         SIM = LiveSim(seed=args.seed)
         frame(args.time, code=not args.no_code).save(args.output)
     else:
-        verify(args.seconds, seed=args.seed, outdir=args.out)
+        verify(args.seconds, seed=args.seed, outdir=args.out, life_path=args.life)
 
 
 if __name__ == "__main__":

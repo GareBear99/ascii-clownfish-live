@@ -23,12 +23,24 @@ background effect. It needs a true-color terminal at least 91 columns by
 Every run is a different swim. To repeat one, run
 `python3 live_clownfish.py live --seed 1` (any number works as the seed).
 
+## The memory (v1.1.0)
+
+The fish remembers. Every time it eats, rests somewhere, or changes what it
+is doing, that is a memory, saved in `fish-life.jsonl` next to the program —
+one record per line, about 60 bytes each, kept forever, nothing ever deleted.
+It uses its memories: it checks the spots where food appeared before first,
+and it rests at its favourite spot (the place it has rested at most). When
+you close it and open it tomorrow, it is the same fish, just older. The top
+of the screen shows how many memories it has, how old it is, and where its
+favourite rest spot is.
+
 ## Files
 
 - `live_clownfish.py` — the live simulation (fish + anemone + room + renderer)
 - `terminal_player.py` — the ANSI true-color terminal player
 - `tail_sway.py` — the original body-wave example, unchanged
 - `run-live.sh` — launcher (installs numpy + Pillow on first run if needed)
+- `fish-life.jsonl` — the fish's life (created on first run; its memories, kept forever)
 - `verify/` — headless proof the fish moves freely (positions, frames, room JSON)
 
 ## Check that it is really free
