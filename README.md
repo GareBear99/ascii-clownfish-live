@@ -1,11 +1,13 @@
 # ASCII Clownfish Live
 
-A live ASCII clownfish. Not a video. The fish swims on its own in a room, it
-never repeats, and every time you run it is a different swim.
+A live ASCII clownfish, with a school of minnows now. Not a video. The fish
+swims on its own in a room, it never repeats, and every time you run it is a
+different swim.
 
 ## What this is
 
-A live ASCII clownfish. Not a video, not a loop — he is alive in the room.
+A live ASCII clownfish, and now a school of minnows with him. Not a video,
+not a loop — they are alive in the room.
 
 He swims free. He steers himself sixty times a second. He cruises, he
 goes to the anemone, he rests, he hunts, and since 1.3 he chooses all of
@@ -32,18 +34,34 @@ might go for it. He can get tempted out of a rest early. He can give up
 on a hunt. Every choice becomes a memory, and his past choices shape his
 next ones.
 
-He lasts. About 30,100 memories a day if he runs all day and night, each
-one about 60 bytes, about 660 MB a year. A 1 TB drive holds about 1,400
-years of his life.
+He is not alone now. A school of minnows swims with him, seven of them,
+small and striped, darting together through the room. They remember
+together: the school shares one memory bank, one store, so if one minnow
+finds food somewhere the whole school knows it. But each minnow is still
+its own fish in the room — its own body, its own swim. The memory is
+shared, the fish are individuals.
+
+The water is alive too. Plankton hangs in it, hundreds of small motes,
+the glow dots that light up as a fish rushes by. And when the clownfish
+swims fast he sheds a wake behind his tail, sparks that drift and fade.
+
+And down on the sand a starfish is coming soon — he starts as a cube on
+his bed and grows his arms as he feeds, until he is grown.
+
+It lasts. The clownfish makes about 30,100 memories a day if he runs all
+day and night, each one about 60 bytes, about 660 MB a year — a 1 TB drive
+holds about 1,400 years of his life. The minnow school's shared bank adds
+about 1.8 GB a year, so the whole room together uses about 2.5 GB a year,
+and a 1 TB drive holds about 400 years of the room.
 
 Things far away are darker and softer now, while the fish and the anemone
 stay sharp and bright. You can turn the blur off if you want, it is a
 toggle: `--depth-blur 0`, or `--no-depth-blur`, and `--depth-dark` for the
 darkening.
 
-What he cannot do yet: he does not talk, he has no full brain, no other
-fish, no voice. That comes later, once LLMBuilder 3.0 is up — then he will
-be the showcase for it.
+What they cannot do yet: they do not talk, they have no full brain, no
+voice. That comes later, once LLMBuilder 3.0 is up — then the clownfish
+will be the showcase for it.
 
 ## Watch it swim
 
@@ -85,9 +103,10 @@ memory is shared, the fish are individuals.
 
 ### How long the school remembers
 
-And it lasts. The school makes about 50,000 memories a day running 24/7,
-about 1.8 GB a year. Together, the clownfish and the minnows use about
-2.5 GB a year, so a 1 TB drive holds about 400 years of the room. The
+And it lasts. The school's shared bank makes about 50,000 memories a day
+running 24/7, about 1.8 GB a year. The clownfish's own memory is about
+660 MB a year. Together, the clownfish and the minnows use about 2.5 GB a
+year, so a 1 TB drive holds about 400 years of the room. The
 shared bank is what keeps it that low: one bank, not seven. If each
 minnow kept its own memory like the clownfish does, there would be seven
 stores instead of one, and the minnow memory alone would be about seven
@@ -237,11 +256,14 @@ years of his life. Before choices, it was about 15,120 a day, about 323 MB
 a year, about 2,900 years on a 1 TB drive. Squeezing the file does not
 help — zipped, each memory is 62 bytes, bigger than the 59 bytes plain.
 His eyes store nothing: what he sees is rendered on demand and never
-written down. Only what he chooses is remembered.
+written down. Only what he chooses is remembered. That is the clownfish on
+his own; with the minnow school's shared bank the whole room uses about
+2.5 GB a year, about 400 years on a 1 TB drive.
 
 It still stays in the room (that is the room, not a rule on the fish) and it
-still moves. No LLM brain, no talking, no voice, no other fish. Later, once
-LLMBuilder 3.0 is up, this fish will be its showcase.
+still moves. No LLM brain, no talking, no voice — the minnows swim with
+him now, but the choosing is still his own. Later, once LLMBuilder 3.0 is
+up, this fish will be its showcase.
 
 ## The fish remembers
 
@@ -326,8 +348,10 @@ The fish is a free entity in a live room. It steers itself, wanders, visits
 the anemone and rests among the arms, chooses whether to hunt a morsel when
 one appears — it can ignore it and keep swimming — and turns back at the
 room's edge. The anemone is a separate entity, and its arms bend and light
-up when the fish brushes past them. The room holds the entities, updates
-them every frame, and draws the room. That is the live environment.
+up when the fish brushes past them. The minnows are entities too, each its
+own fish, sharing one memory bank between them. The room holds the
+entities, updates them every frame, and draws the room. That is the live
+environment.
 
 This is not the fixed 22-second loop. There is no loop. The fish is alive in
 the room.
@@ -384,8 +408,9 @@ Runs the live sim to 30 seconds, then renders that moment to a PNG.
 
 The live environment follows ARC-Room logic: the room holds entities, each
 with an id, name, position, rotation, scale, tags, and bounds, and it exports
-that state as AI-readable JSON. The fish and the anemone are separate entities
-in the room. The room updates every entity each frame and draws the room.
+that state as AI-readable JSON. The fish, the minnows, and the anemone are
+separate entities in the room. The room updates every entity each frame and
+draws the room.
 
 - ARC-Room: https://github.com/GareBear99/ARC-Room
 
