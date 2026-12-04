@@ -6,9 +6,21 @@ The fish swims freely. It steers, wanders, changes direction, and brushes past t
 
 This is not the fixed 22-second loop. There is no loop. The fish is alive in the room.
 
+## Watch it swim
+
+The live fish, swimming free. This is a slice of the live simulation — every run is different, the fish never repeats.
+
+![Live ASCII clownfish swimming free](live-clownfish.gif)
+
+The live simulation itself runs with `sh run-live.sh` — every run is a different swim.
+
 ## Credit — the original
 
 The clownfish itself comes from **ASCII Lab** by **sapozhkov**. Every letter of the original is placed by Python, the tail pushes the fish through the water, and the anemone parts to let it in.
+
+This is sapozhkov's original ASCII Lab clownfish — **not ours**. It is the preview from the original repo, shown here so you can see where ours came from:
+
+![sapozhkov's original ASCII Lab clownfish](https://sapozhkov.github.io/ascii-lab-public/01-clownfish/preview.webp)
 
 - Original repo: https://github.com/sapozhkov/ascii-lab-public
 - Original clownfish: https://sapozhkov.github.io/ascii-lab-public/01-clownfish/
