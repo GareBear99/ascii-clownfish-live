@@ -82,21 +82,23 @@ times it hunted vs ignored, rested vs passed by) plus the memory round-trip
 (save then restart — memories, age, favourite rest and choice stats carry
 over).
 
-## The fins (v1.3.1)
+## The fins (v1.3.2 — v1.3.1 reverted, it changed the wrong thing)
 
-The fins were rendering as dark, dense, flat shapes — solid blocks, not
-ASCII art — while the body was clean orange and white ASCII with a gradient.
-The cause was in `fish()` in `live_clownfish.py`: the fins were flagged as
-`ray`, so `grid()` drew them with thin line glyphs (`|`, `-`, `/`, `\`)
-instead of the shading ramp the body uses. A line glyph covers about half
-as much of its cell as a shading letter (the `-` glyph only 4.7%), so the
-fins looked about twice as dim as the body at the same ink colour, with no
-gradient at all. The fix is one flag: the fins are no longer marked `ray`,
-so they take the same shading letters as the body, chosen by their own
-brightness. Same shape, same colours — only the letters changed. The main
-GIF and the choice GIF were re-rendered from the fixed code. Also fixed: the
-vision fallback line used an em dash the glyph atlas does not have (it
-would have crashed the renderer); it is a plain hyphen now.
+v1.3.1 changed the fins' characters — thin line glyphs to shading letters —
+but the characters were never the problem. The issue was the fin pigment,
+the colour, and the thin lines were right all along. v1.3.2 puts the
+thin-line fins back, exactly as in v1.3.0 (the rendered frames are
+byte-identical to v1.3.0's). The fin ink is bright orange — the fin strokes
+read (218, 162, 118), the same orange as the body — and the thin lines
+carry it. What made the fins read as dark blocks in v1.3.1 was the shading
+letters making the dark purple margin band render as dense letters. Raising
+the fin ink was tested and does not help (it is already near full
+brightness), so the ink stays exactly as v1.3.0 has it. The purple tone and
+glow are back too: the choice GIF now uses a blending downscale, which
+keeps the anemone's thin purple arms (nearest-neighbour was dropping them).
+Also kept from v1.3.1: the vision fallback line is a plain hyphen, not the
+em dash the glyph atlas does not have (it would have crashed the renderer).
+The main GIF and the choice GIF were re-rendered from the reverted code.
 
 ## Files
 

@@ -3,7 +3,47 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
-## v1.3.1 — the fins are ASCII now
+## v1.3.2 — the fins are v1.3.0's again (thin lines, right orange, purple back)
+
+v1.3.1 changed the wrong thing. It changed the fins' characters — thin line
+glyphs to shading letters — but the fins' characters were never the problem.
+Gary corrected it: the issue was the fin pigment, the colour, and the thin
+lines were right all along. v1.3.2 puts the thin-line fins back, exactly as
+in v1.3.0.
+
+The pigment, measured not guessed: the fin ink is bright orange — the fin
+strokes read (218, 162, 118), the same orange as the body. The thin lines
+carry it. What made the fins read as dark blocks in v1.3.1 was the shading
+letters: they made the dark purple margin band (about a fifth of the fin
+cells) render as dense letters, so the fins looked like solid dark blocks.
+Thin lines again, and the margin is a thin dark edge, not a block — the
+pigment is v1.3.0's pigment, restored. Raising the fin ink was tested and
+does NOT help: the ink is already near full brightness, and pushing it
+further gains almost nothing (the lines are thin, so how much of the cell
+they cover sets how bright they read, not the ink). So the ink stays
+exactly as v1.3.0 has it. The rendered frames are byte-identical to
+v1.3.0's — the fish IS v1.3.0 again, in every way.
+
+The purple tone and glow are back too. The choice GIF had lost its purple:
+the nearest-neighbour downscale was dropping the anemone's thin purple arms
+when shrinking the frames 3×, so the choice GIF showed washed-out grey arms
+instead of the rich purple ones. The choice GIF now uses a blending
+downscale, which keeps the thin purple arms — its purple matches v1.3.0's
+again. The main GIF uses nearest-neighbour, which matches v1.3.0 there.
+(The sim itself never lost purple — measured: v1.3.1's frames had slightly
+more purple than v1.3.0's. The loss was only in the GIF build.)
+
+The em-dash crash fix from v1.3.1 stays: the vision fallback line is a
+plain hyphen, not the em dash the glyph atlas does not have.
+
+Memory — UNCHANGED. This is v1.3.0 in every characteristic, verified: the
+fish still swims free (70 s, all four modes), sees (6/6 eye views decode),
+chooses (10 hunts, 4 ignores in 10 minutes — a real mix), and remembers
+(round-trip 29/29, age 60.0 s exact). The rate stays at the v1.3.0 level:
+about 30,100 records a day at 24/7, about 660 MB a year at 24/7, a 1 TB
+drive lasts about 1,400 years at 24/7.
+
+## v1.3.1 — the fins are ASCII now (REVERTED in v1.3.2 — it changed the wrong thing)
 
 Fixed the fins. The body was clean orange and white ASCII with a clear
 gradient, but the tail fin, the dorsal fin and the pectoral fins rendered
@@ -14,6 +54,12 @@ its cell as a shading letter, so the fins looked about twice as dim as the
 body at the same ink colour, with no gradient at all. The fix: the fins now
 use the same shading letters as the body, chosen by their own brightness.
 Same shape, same colours — only the letters changed.
+
+**This was the wrong fix, and it was reverted in v1.3.2.** The fins'
+characters were never the problem — the thin lines were right. The issue
+was the pigment, the colour. v1.3.2 puts the thin-line fins back, exactly
+as in v1.3.0, and restores the purple tone and glow. See the v1.3.2 entry
+above.
 
 Also fixed: the vision fallback line used an em dash the glyph atlas does
 not have, so it would have crashed the renderer if the vision module ever

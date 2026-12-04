@@ -103,6 +103,39 @@ the room.
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
 
+## v1.3.2 — the fins are v1.3.0's again
+
+v1.3.1 changed the wrong thing. It changed the fins' characters — thin line
+glyphs to shading letters — but the fins' characters were never the problem.
+The issue was the fin pigment, the colour, and the thin lines were right
+all along. So v1.3.2 puts the thin-line fins back, exactly as in v1.3.0.
+
+The pigment, measured: the fin ink is bright orange — the fin strokes read
+(218, 162, 118), the same orange as the body. The thin lines carry it. What
+made the fins read as dark blocks in v1.3.1 was the shading letters: they
+made the dark purple margin band render as dense letters, so the fins looked
+like solid dark blocks. Thin lines again, and the margin is a thin dark edge,
+not a block. Raising the fin ink was tested and does not help — the ink is
+already near full brightness, and pushing it further gains almost nothing —
+so the ink stays exactly as v1.3.0 has it. The rendered frames are
+byte-identical to v1.3.0's. The fish IS v1.3.0 again, in every way: same
+memory, same vision, same choice, same modes, same HUD.
+
+The purple tone and glow are back too. The choice GIF had lost its purple:
+the nearest-neighbour downscale was dropping the anemone's thin purple arms
+when shrinking the frames 3×. The choice GIF now uses a blending downscale,
+which keeps the thin purple arms, matching v1.3.0. The main GIF uses
+nearest-neighbour, which matches v1.3.0 there.
+
+The em-dash crash fix from v1.3.1 stays: the vision fallback line is a
+plain hyphen now, not the em dash the glyph atlas does not have.
+
+The main GIF and the choice GIF on this page were re-rendered from the
+reverted code. The eye GIF is unchanged — it is a first-person view from
+the fish's own eyes, and its own fins are never in it. The revert is also
+applied to the laptop ladder zips for every earlier version, so no version
+shows the v1.3.1 shading-letter fins.
+
 ## v1.3.1 — the fins are ASCII now
 
 The fins were wrong. The body is clean orange and white ASCII with a clear
@@ -316,9 +349,10 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Status
 
-v1.3.1 — the fins are ASCII now (the fins render with the same shading
-letters as the body, matching the original; the main and choice GIFs are
-re-rendered from the fixed code).
+v1.3.2 — the fins are v1.3.0's again (thin lines, right orange, purple back;
+v1.3.1's shading-letter change reverted — it changed the wrong thing).
+v1.3.1 — the fins are ASCII now (REVERTED in v1.3.2 — the thin lines were
+right; the issue was the pigment, the colour).
 v1.3.0 — the fish chooses (full choice-based autonomy, nothing forced:
 memory + vision drive its choices, every choice recorded as a memory).
 v1.2.0 — the fish sees (first-person eye view + the Vision Rune).
