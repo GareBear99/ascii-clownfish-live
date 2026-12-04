@@ -26,4 +26,4 @@ The live environment follows ARC-Room logic: the room holds entities, each with 
 
 ## Status
 
-The live simulation is being built. The video version (the fixed loop as a Mac background) is already done — see the `ascii-clownfish-mac-background` work. This repo is for the live one.
+The live simulation is built and in this repo (`live_clownfish.py`). Run it with `sh run-live.sh` — the fish swims freely, never repeats, and every run is a different swim. The video version (the fixed 22-second loop as a Mac background) is separate.
