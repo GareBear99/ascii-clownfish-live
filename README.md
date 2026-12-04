@@ -1,2 +1,29 @@
-# ascii-clownfish-live
-Live ASCII clownfish — a free-moving entity in an ARC room, not a video. The fish swims freely, the anemone reacts. Based on ASCII Lab clownfish, rebuilt as a live simulation.
+# ASCII Clownfish Live
+
+A live ASCII clownfish — a free-moving entity in an ARC room, not a video.
+
+The fish swims freely. It steers, wanders, changes direction, and brushes past the anemone. The anemone is a separate entity, and its tentacles bend and light up when the fish gets close. The room holds the entities, updates them every frame, and draws the room. That is the live environment.
+
+This is not the fixed 22-second loop. There is no loop. The fish is alive in the room.
+
+## Credit — the original
+
+The clownfish itself comes from **ASCII Lab** by **sapozhkov**. Every letter of the original is placed by Python, the tail pushes the fish through the water, and the anemone parts to let it in.
+
+- Original repo: https://github.com/sapozhkov/ascii-lab-public
+- Original clownfish: https://sapozhkov.github.io/ascii-lab-public/01-clownfish/
+- On Instagram: [@ascii.lab](https://www.instagram.com/ascii.lab) — "Living things made of letters. Every frame is drawn by code."
+
+This repo takes that clownfish and rebuilds it as a live entity. The fish is no longer on a fixed path — it is a free-moving entity in an ARC room, simulated in real time. The original ASCII Lab code is the reference and the starting point; the live entity, the room, and the free movement are built on top of it.
+
+Thank you to sapozhkov for making the original and sharing the code.
+
+## The room
+
+The live environment follows ARC-Room logic: the room holds entities, each with an id, name, position, rotation, scale, tags, and bounds, and it exports that state as AI-readable JSON. The fish and the anemone are separate entities in the room. The room updates every entity each frame and draws the room.
+
+- ARC-Room: https://github.com/GareBear99/ARC-Room
+
+## Status
+
+The live simulation is being built. The video version (the fixed loop as a Mac background) is already done — see the `ascii-clownfish-mac-background` work. This repo is for the live one.
