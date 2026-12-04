@@ -103,6 +103,24 @@ is recorded as a memory, so its choices shape its future choices: hunting
 that paid off before makes hunting more likely next time. A fish that hunts
 every time it sees food is not choosing — it is still forced.
 
+### He remembers what he chooses
+
+Every choice he makes is a memory. Each choice is written to
+`fish-life.jsonl` as a `choice` event, and each hunt outcome as a
+`choice_outcome` — whether the hunt paid off or faded away. His past
+choices shape his future ones: hunting that paid off before makes hunting
+more likely next time, and it all carries over when you close him and open
+him tomorrow. Nothing is ever deleted, and a restart restores everything
+exactly — his age, his favourite rest spot, his hunt record.
+
+And it lasts. He makes about 30,100 memories a day running 24/7, each one
+about 60 bytes, so about 660 MB a year — a 1 TB drive holds about 1,400
+years of his life. Before choices, it was about 15,120 a day, about 323 MB
+a year, about 2,900 years on a 1 TB drive. Squeezing the file does not
+help — zipped, each memory is 62 bytes, bigger than the 59 bytes plain.
+His eyes store nothing: what he sees is rendered on demand and never
+written down. Only what he chooses is remembered.
+
 It still stays in the room (that is the room, not a rule on the fish) and it
 still moves. No LLM brain, no talking, no voice, no other fish. Later, once
 LLMBuilder 3.0 is up, this fish will be its showcase.
