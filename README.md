@@ -83,6 +83,19 @@ bank remembers even when the school starts again. But each minnow is still
 its own fish in the room — its own body, its own spot, its own swim. The
 memory is shared, the fish are individuals.
 
+### How long the school remembers
+
+And it lasts. The school makes about 50,000 memories a day running 24/7,
+about 1.8 GB a year. Together, the clownfish and the minnows use about
+2.5 GB a year, so a 1 TB drive holds about 400 years of the room. The
+shared bank is what keeps it that low: one bank, not seven. If each
+minnow kept its own memory like the clownfish does, there would be seven
+stores instead of one, and the minnow memory alone would be about seven
+times bigger, about 12.6 GB a year — and 1 TB would last only about 75
+years. The school chooses constantly, fast and skittish, always deciding,
+so the bank grows faster than the clownfish's own memory — but one bank
+for seven fish is what makes seven fish affordable.
+
 You can add or take minnows away from the command line:
 
 ```sh
