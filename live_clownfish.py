@@ -321,7 +321,12 @@ def fish(t):
 
     fp, fq, fcol, flum = fins(t)
     P.append(posed(fp)); Q.append(posed(fq)); C.append(fcol * 0.92); L.append(flum)
-    K.append(np.full(len(fp), FIN)); R.append(np.ones(len(fp), bool))
+    # [fins as ASCII] the fins are NOT rays: they take the same RAMP shading
+    # letters as the body, chosen by their own luminance. Thin line glyphs
+    # cover ~half the cell the body letters do (and "-" almost none), so in a
+    # terminal the fins read as dark solid blocks next to the bright body.
+    # RAMP letters give the fins the same gradient and brightness as the body.
+    K.append(np.full(len(fp), FIN)); R.append(np.zeros(len(fp), bool))
 
     ep, ecol, elum = eyes(t)
     ep = posed(ep)
@@ -1705,7 +1710,7 @@ class LiveSim:
                     "cogs": "".join(map(str, feats["cogs"])),
                     "vision_token": feats["token"]}
         except Exception:
-            return {"sees": "—", "sees_dist": None, "cogs": "-------",
+            return {"sees": "-", "sees_dist": None, "cogs": "-------",
                     "vision_token": ""}
 
 

@@ -82,12 +82,29 @@ times it hunted vs ignored, rested vs passed by) plus the memory round-trip
 (save then restart — memories, age, favourite rest and choice stats carry
 over).
 
+## The fins (v1.3.1)
+
+The fins were rendering as dark, dense, flat shapes — solid blocks, not
+ASCII art — while the body was clean orange and white ASCII with a gradient.
+The cause was in `fish()` in `live_clownfish.py`: the fins were flagged as
+`ray`, so `grid()` drew them with thin line glyphs (`|`, `-`, `/`, `\`)
+instead of the shading ramp the body uses. A line glyph covers about half
+as much of its cell as a shading letter (the `-` glyph only 4.7%), so the
+fins looked about twice as dim as the body at the same ink colour, with no
+gradient at all. The fix is one flag: the fins are no longer marked `ray`,
+so they take the same shading letters as the body, chosen by their own
+brightness. Same shape, same colours — only the letters changed. The main
+GIF and the choice GIF were re-rendered from the fixed code. Also fixed: the
+vision fallback line used an em dash the glyph atlas does not have (it
+would have crashed the renderer); it is a plain hyphen now.
+
 ## Files
 
 - `live_clownfish.py` — the live simulation (fish + anemone + room + renderer)
 - `fish_vision.py` — the fish's vision: its eye view + the Vision Rune formula
 - `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
 - `VISION-RUNE.md` — how the fish sees, and the Vision Rune, in plain language
+- `live-clownfish.gif` — the live fish swimming free (its main view)
 - `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
 - `live-clownfish-choice.gif` — the fish choosing: ignoring a morsel, resting at its favourite spot, then hunting (its main view)
 - `choice_check.py` — the choice distribution check (long run + memory round-trip)

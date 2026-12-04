@@ -103,6 +103,40 @@ the room.
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
 
+## v1.3.1 — the fins are ASCII now
+
+The fins were wrong. The body is clean orange and white ASCII with a clear
+gradient, but the tail fin, the dorsal fin and the pectoral fins rendered as
+dark, dense, flat shapes — they read as solid blocks, not as ASCII art. Gary
+spotted it running the older versions on his laptop.
+
+The cause: the fins were drawn with thin line glyphs (`|`, `-`, `/`, `\`)
+while the body uses the heavy shading letters (`$QB%8&0#@oauenjzt[]{}<>rcvx+=1il!;:,"`).
+A line glyph covers about half as much of its cell as a shading letter
+(the `-` glyph covers only 4.7% of the cell), so at the same ink colour the
+fins looked about twice as dim as the body — and the line glyphs never change
+with brightness, so the fins had no gradient at all. About a quarter of the
+fin cells sit in the dark purple margin band, which made it worse. In
+sapozhkov's original preview (a painted image with blur and glow) the thin
+lines glow and look fine; in a terminal they read as dark solid blocks.
+
+The fix: the fins now use the same shading letters as the body, chosen by
+their own brightness — the inner orange takes the heavy letters, the margin
+band takes a medium letter, the rim takes a heavy pale letter. Same shape,
+same colours, same brightness — only the letters changed. The fins now read
+as ASCII art, with the same gradient as the rest of the fish, matching the
+original.
+
+Also fixed in this release: the vision fallback line used an em dash (`—`)
+that the 96-glyph atlas does not have, so it would have crashed the renderer
+if the vision module ever failed to load. It is a plain hyphen now.
+
+The main GIF and the choice GIF on this page were re-rendered from the fixed
+code, so the front page shows the fixed fish. The eye GIF is unchanged — it
+is a first-person view from the fish's own eyes, and its own fins are never
+in it. The fix is also applied to the laptop ladder zips for every earlier
+version (v1.0.0–v1.3.0), so no version shows the old dark fins.
+
 ## v1.3.0 — the fish chooses
 
 Nothing is forced any more. Before, the fish HAD to hunt when it saw food,
@@ -225,6 +259,7 @@ morsels it ate. Two different seeds must give two different swims.
 - `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
 - `assets/IMG-VISION-001.png` — the picture bound to the rune, the picture that describes how we gave the fish vision
 - `VISION-RUNE.md` — how the fish sees, and the Vision Rune, in plain language
+- `live-clownfish.gif` — the live fish swimming free (its main view)
 - `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
 - `live-clownfish-choice.gif` — the fish choosing: ignoring a morsel, resting at its favourite spot, then hunting (its main view)
 - `choice_check.py` — the choice distribution check (long run + memory round-trip)
@@ -281,6 +316,9 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Status
 
+v1.3.1 — the fins are ASCII now (the fins render with the same shading
+letters as the body, matching the original; the main and choice GIFs are
+re-rendered from the fixed code).
 v1.3.0 — the fish chooses (full choice-based autonomy, nothing forced:
 memory + vision drive its choices, every choice recorded as a memory).
 v1.2.0 — the fish sees (first-person eye view + the Vision Rune).
