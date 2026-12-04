@@ -3,7 +3,39 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
-## v1.3.2 — the fins are v1.3.0's again (thin lines, right orange, purple back)
+## v1.3.3 — back to v1.3.0, exactly
+
+Gary asked to go back to v1.3.0, deliberately. So this release IS v1.3.0 —
+the same files, byte for byte. v1.3.1 and v1.3.2 tried to fix the fins and
+did not match it, so they are superseded.
+
+Why v1.3.2 was still not v1.3.0, measured not guessed: the code WAS v1.3.0
+(the only difference was the 1-line em-dash crash fix), but the GIFs were
+NOT v1.3.0's. v1.3.1 and v1.3.2 both re-rendered the GIFs instead of keeping
+v1.3.0's exact files, and every re-render changes the pixels. The choice
+GIF: v1.3.0 used a nearest-neighbour downscale; v1.3.2 used a blending
+downscale to restore the purple, which made it softer and gave it more
+purple (3.98% of pixels vs v1.3.0's 2.74%) — every one of the 60 frames
+differs by 1.4–1.8 per pixel. The main GIF: v1.3.0's was the v1.1.0 GIF
+carried forward unchanged (it was never re-rendered in v1.2.0 or v1.3.0);
+v1.3.2 re-rendered it from the v1.3.2 sim, which has choice and vision, so
+the fish moves differently — the frames differ by up to 13.5 per pixel.
+Re-rendering can never match the original file, so this release does not
+re-render at all: the main GIF (md5 `4faa2309…`) and the choice GIF (md5
+`21085da5…`) are v1.3.0's own files, restored byte for byte from the tag.
+The fish on the front page IS the 1.3.
+
+The one thing kept from the later versions is the em-dash crash fix: the
+vision fallback line is a plain hyphen, not the em dash the glyph atlas
+does not have. That changes nothing you can see — it only shows when vision
+fails to import. The code is v1.3.0 plus that one invisible line.
+
+Memory — UNCHANGED. This is v1.3.0 in every characteristic: the fish swims
+free, sees, chooses, and remembers, at the v1.3.0 rate: about 30,100
+records a day at 24/7, about 660 MB a year at 24/7, a 1 TB drive lasts
+about 1,400 years at 24/7.
+
+## v1.3.2 — the fins are v1.3.0's again (SUPERSEDED in v1.3.3 — its GIFs were re-rendered, not v1.3.0's files)
 
 v1.3.1 changed the wrong thing. It changed the fins' characters — thin line
 glyphs to shading letters — but the fins' characters were never the problem.

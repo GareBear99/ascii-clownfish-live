@@ -82,23 +82,19 @@ times it hunted vs ignored, rested vs passed by) plus the memory round-trip
 (save then restart — memories, age, favourite rest and choice stats carry
 over).
 
-## The fins (v1.3.2 — v1.3.1 reverted, it changed the wrong thing)
+## The fins (v1.3.3 — back to v1.3.0, exactly)
 
-v1.3.1 changed the fins' characters — thin line glyphs to shading letters —
-but the characters were never the problem. The issue was the fin pigment,
-the colour, and the thin lines were right all along. v1.3.2 puts the
-thin-line fins back, exactly as in v1.3.0 (the rendered frames are
-byte-identical to v1.3.0's). The fin ink is bright orange — the fin strokes
-read (218, 162, 118), the same orange as the body — and the thin lines
-carry it. What made the fins read as dark blocks in v1.3.1 was the shading
-letters making the dark purple margin band render as dense letters. Raising
-the fin ink was tested and does not help (it is already near full
-brightness), so the ink stays exactly as v1.3.0 has it. The purple tone and
-glow are back too: the choice GIF now uses a blending downscale, which
-keeps the anemone's thin purple arms (nearest-neighbour was dropping them).
-Also kept from v1.3.1: the vision fallback line is a plain hyphen, not the
-em dash the glyph atlas does not have (it would have crashed the renderer).
-The main GIF and the choice GIF were re-rendered from the reverted code.
+Gary asked to go back to v1.3.0, deliberately. v1.3.1 changed the fins'
+characters (thin lines to shading letters) and v1.3.2 put the thin lines
+back but re-rendered the GIFs with different settings, so neither matched
+v1.3.0. This release IS v1.3.0: the main GIF and the choice GIF are
+v1.3.0's own files, restored byte for byte from the tag — not re-rendered.
+The fins are v1.3.0's thin lines in the right bright orange (the fin
+strokes read (218, 162, 118), the same orange as the body), and the purple
+tone and glow are v1.3.0's. The code is v1.3.0 plus one invisible line:
+the vision fallback is a plain hyphen, not the em dash the glyph atlas
+does not have (it would have crashed the renderer if vision failed to
+load). Nothing else differs from v1.3.0.
 
 ## Files
 

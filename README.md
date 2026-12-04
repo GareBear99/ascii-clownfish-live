@@ -103,7 +103,24 @@ the room.
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
 
-## v1.3.2 — the fins are v1.3.0's again
+## v1.3.3 — back to v1.3.0, exactly
+
+Gary asked to go back to v1.3.0, deliberately. So this release IS v1.3.0 —
+the same files, byte for byte. v1.3.1 and v1.3.2 tried to fix the fins and
+did not match it, so they are superseded. The main GIF and the choice GIF
+on this page are v1.3.0's own GIFs, restored exactly as they were — not
+re-rendered, not tweaked. The fish you see here is the 1.3: thin-line fins
+in the right orange, the purple tone and glow, choosing to ignore a morsel
+and keep swimming.
+
+The one thing kept from the later versions is the em-dash crash fix: the
+vision fallback line is a plain hyphen, not the em dash the glyph atlas
+does not have (it would have crashed the renderer if vision failed to
+load). That changes nothing you can see — it only shows when vision fails
+to import. Everything else is v1.3.0 exactly: same memory, same vision,
+same choice, same modes, same HUD, same GIFs.
+
+## v1.3.2 — the fins are v1.3.0's again (SUPERSEDED in v1.3.3 — its GIFs were re-rendered, not v1.3.0's)
 
 v1.3.1 changed the wrong thing. It changed the fins' characters — thin line
 glyphs to shading letters — but the fins' characters were never the problem.
@@ -349,8 +366,11 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Status
 
-v1.3.2 — the fins are v1.3.0's again (thin lines, right orange, purple back;
-v1.3.1's shading-letter change reverted — it changed the wrong thing).
+v1.3.3 — back to v1.3.0, exactly (v1.3.1 and v1.3.2 did not match it and are
+superseded; the GIFs on this page are v1.3.0's own GIFs, restored byte for
+byte).
+v1.3.2 — the fins are v1.3.0's again (SUPERSEDED in v1.3.3 — its GIFs were
+re-rendered with different settings, not v1.3.0's files).
 v1.3.1 — the fins are ASCII now (REVERTED in v1.3.2 — the thin lines were
 right; the issue was the pigment, the colour).
 v1.3.0 — the fish chooses (full choice-based autonomy, nothing forced:
