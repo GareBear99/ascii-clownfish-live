@@ -3,6 +3,48 @@
 A live ASCII clownfish. Not a video. The fish swims on its own in a room, it
 never repeats, and every time you run it is a different swim.
 
+## What this is
+
+A live ASCII clownfish. Not a video, not a loop — he is alive in the room.
+
+He swims free. He steers himself sixty times a second. He cruises, he
+goes to the anemone, he rests, he hunts, and since 1.3 he chooses all of
+it himself. Nothing is forced on him.
+
+He remembers. Every swim, every meal, every choice he makes is written
+down in his life file, about sixty bytes each, and nothing is ever deleted.
+He remembers where food showed up before, so he goes back there. He
+remembers his favourite rest spot in the anemone, so he goes back to that
+too. Close him and open him tomorrow and he picks up right where he left
+off — same age, same memories, same favourite spot.
+
+He sees. He has eyes now, a first-person view out of his own head, a
+hundred degrees wide. He sees the morsel, the anemone looming, the rocks
+and the coral. What he sees is tied to the Vision Rune, the formula, the
+picture bound to it by its hash. His eyes store nothing — only what he
+chooses is remembered.
+
+He chooses. He sees a morsel and he decides, hunt or ignore. Food was
+good here before, he is more likely to go for it. It is dead center in
+his eye, more likely again. He has had luck hunting, more likely again.
+He can change his mind halfway there, food on the way to the anemone, he
+might go for it. He can get tempted out of a rest early. He can give up
+on a hunt. Every choice becomes a memory, and his past choices shape his
+next ones.
+
+He lasts. About 30,100 memories a day if he runs all day and night, each
+one about 60 bytes, about 660 MB a year. A 1 TB drive holds about 1,400
+years of his life.
+
+Things far away are darker and softer now, while the fish and the anemone
+stay sharp and bright. You can turn the blur off if you want, it is a
+toggle: `--depth-blur 0`, or `--no-depth-blur`, and `--depth-dark` for the
+darkening.
+
+What he cannot do yet: he does not talk, he has no full brain, no other
+fish, no voice. That comes later, once LLMBuilder 3.0 is up — then he will
+be the showcase for it.
+
 ## The ASCII clownfish
 
 The fish himself, swimming free in his room. Live ASCII, not a video.
