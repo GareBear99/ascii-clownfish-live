@@ -2,10 +2,12 @@
 
 The fish and anemone are procedural 3D models projected onto a character grid
 (from ASCII Lab's clownfish.py). The fish is a free entity here, not a
-recording: it steers itself, wanders, visits the anemone, hunts a morsel, and
-turns back at the room's edge. The anemone is a live physics sim that reacts
-to the fish. The room holds them as ARC-Room entities and exports its state
-as AI-readable JSON. Nothing is precomputed, nothing loops.
+recording: it steers itself, wanders, visits the anemone, chooses whether to
+hunt a morsel when one appears, and turns back at the room's edge. Nothing is
+forced: it chooses from what it sees (vision) and what it remembers (memory),
+and every choice is recorded as a memory. The anemone is a live physics sim
+that reacts to the fish. The room holds them as ARC-Room entities and exports
+its state as AI-readable JSON. Nothing is precomputed, nothing loops.
 """
 import argparse
 import os
@@ -862,10 +864,18 @@ def grid(t, rows):
     # for this view. It is part of the grid, so it shows in the terminal
     # and in the rendered frames.
     dist = f"{st['sees_dist']:.1f}m" if st.get("sees_dist") is not None else ""
-    see = f"sees {st.get('sees', '—')} {dist}  |  cogs {st.get('cogs', '-------')}"
+    see = f"sees {st.get('sees', '-')} {dist}  |  cogs {st.get('cogs', '-------')}"
     for c, ch in enumerate(see[:COLS]):
         chars[1, c] = glyph_id(ch)
         ink[1, c] = np.array([110, 180, 190]) / 255
+    # the choice, as a line under the vision: the last thing it chose, and
+    # why. It is part of the grid, so it shows in the terminal and in the
+    # rendered frames.
+    chose = f"chose {st.get('choice', 'nothing yet')}" + (
+        f" - {st.get('choice_why', '')}" if st.get("choice_why") else "")
+    for c, ch in enumerate(chose[:COLS]):
+        chars[2, c] = glyph_id(ch)
+        ink[2, c] = np.array([220, 180, 90]) / 255
     return chars, ink
 
 
@@ -943,8 +953,10 @@ def mp4(path, code, dur):
 # [swimmer]
 # LIVE: the fish is a free entity, not a recording. It has a heading, a speed
 # and an effort, and it steers itself. It wanders on a heading that drifts,
-# it visits the anemone and rests among the arms, it hunts a morsel when one
-# appears, and it turns back when it reaches the room's edge. Nothing repeats.
+# it visits the anemone and rests among the arms, it chooses whether to hunt
+# a morsel when one appears — it can ignore it and keep swimming — and it
+# turns back when it reaches the room's edge. Nothing repeats, and nothing
+# is forced: it chooses from what it sees and what it remembers.
 import json
 import time
 
@@ -982,6 +994,14 @@ class LiveFish:
         self.cruise_th = 0.0
         self.stare_t = 0.0
         self._prev_a = self.a
+        # v1.3.0 — the fish chooses. Nothing is forced: at each decision
+        # moment it picks what to do from what it sees (vision) and what it
+        # remembers (memory), and the pick is recorded as a memory.
+        self.choice = "nothing yet"  # the last thing it chose
+        self.choice_why = ""         # why, in a few words (for the HUD)
+        self.ignore_until = 0.0      # until when it will not reconsider a morsel it ignored
+        self.last_rest_end = -999.0  # when it last stopped resting (for the rest choice)
+        self.last_rest_start = 0.0
 
     def pose(self):
         # place, yaw and nose-down pitch, as fish_pose() expects them
@@ -1024,44 +1044,218 @@ class LiveFish:
         else:
             sim.room.receipt(sim.time, "fish_mode", frm=old, to=mode)
 
+    # --- v1.3.0: choice ------------------------------------------------------------
+    # Nothing is forced any more. At each decision moment the fish picks what
+    # to do from what it sees (its eye view, through the Vision Rune) and
+    # what it remembers (its life). Every pick is recorded as a memory, so
+    # its choices shape its future choices — hunting that paid off before
+    # makes hunting more likely next time. The weights are the fish's
+    # judgement, not a rule: a probability, never a must.
+    def _sees_morsel(self, sim):
+        # is the morsel in its eye view? The eye sees 100 degrees wide, so
+        # a morsel inside that field, within 5 m, is seen — dead center
+        # (within 6 degrees) is harder to ignore. This is the morsel's
+        # place in its eye view, the same field the Vision Rune's 7 sectors
+        # are cut from and the rendered eye image shows. (The HUD's "sees"
+        # line is narrower: what it is looking directly at, within 12
+        # degrees. Noticing is wider than staring.)
+        if sim.morsel is None:
+            return None
+        to = sim.morsel["pos"] - self.p
+        d = float(np.linalg.norm(to))
+        if d > 5.0:
+            return None
+        fwd = np.array([np.cos(self.a), np.sin(self.a)])
+        side = np.array([-np.sin(self.a), np.cos(self.a)])
+        horiz = np.array([to[0], to[2]])
+        b = float(np.degrees(np.arctan2(horiz @ side, horiz @ fwd)))
+        if abs(b) > 50.0:
+            return None
+        sector = min(max(int((b + 50.0) / 100.0 * 7), 0), 6)
+        return {"target": "morsel", "dist": d,
+                "center": 1 if abs(b) < 6.0 else 0, "sector": sector}
+
+    def _record_choice(self, sim, chose, why, saw=None, remembered=None, p=None):
+        # the choice, as a memory: what it chose, what it saw, what it
+        # remembered, and how likely the pick was. It is part of its life.
+        self.choice = chose
+        self.choice_why = why
+        sim.choices[chose] = sim.choices.get(chose, 0) + 1
+        rec = {"chose": chose, "why": why}
+        if saw is not None:
+            rec["saw"] = saw
+        if remembered is not None:
+            rec["remembered"] = remembered
+        if p is not None:
+            rec["p"] = round(float(p), 2)
+        sim.room.receipt(sim.time, "choice", **rec)
+
+    def _decide_morsel(self, sim, rest_factor=1.0):
+        # a morsel is in its eye view. Hunt it, or ignore it and keep doing
+        # what it was doing? The odds come from memory and vision: food was
+        # good here before, it is dead center, hunting paid off before.
+        # Never forced: even at its keenest it can still say no.
+        seen = self._sees_morsel(sim)
+        if seen is None:
+            return False
+        sim.choices["sightings"] = sim.choices.get("sightings", 0) + 1
+        p = 0.50
+        remembered = {}
+        spot = sim.life.food_spot() if sim.life is not None else None
+        if spot is not None and sim.morsel is not None:
+            near_food = float(np.linalg.norm(sim.morsel["pos"] - spot)) < 0.5
+            remembered["food_here_before"] = bool(near_food)
+            if near_food:
+                p += 0.20
+        if seen["center"]:
+            p += 0.10
+        sr = sim.life.hunt_success_rate() if sim.life is not None else None
+        if sr is not None:
+            remembered["hunt_paid_before"] = round(float(sr), 2)
+            p += 0.20 * (sr - 0.5)
+        p = float(np.clip(p * rest_factor, 0.15, 0.90))
+        saw = {"target": "morsel", "dist": (round(float(seen["dist"]), 2)
+                                            if seen["dist"] is not None else None)}
+        if self.rng.random() < p:
+            why = f"saw morsel {saw['dist']}m" + (
+                ", food was here before" if remembered.get("food_here_before") else "")
+            self._record_choice(sim, "hunt", why, saw=saw,
+                                remembered=remembered or None, p=p)
+            self._set_mode(sim, "hunt")
+            return True
+        why = f"ignored morsel {saw['dist']}m, kept swimming"
+        self._record_choice(sim, "ignore", why, saw=saw,
+                            remembered=remembered or None, p=p)
+        self.ignore_until = sim.time + self.rng.uniform(3.0, 8.0)
+        return False
+
+    def _decide_cruise(self, sim):
+        # what to do next: wander somewhere new, check the place food
+        # appeared most recently, or go and visit the anemone. A weighted
+        # pick, never a forced turn: the fish can always just keep wandering.
+        spot = sim.life.food_spot() if sim.life is not None else None
+        options = [("wander", 0.45)]
+        if spot is not None:
+            options.append(("food_spot", 0.30))
+        options.append(("anemone", 0.25))
+        total = sum(w for _, w in options)
+        r = self.rng.random() * total
+        pick = options[-1][0]
+        for name, w in options:
+            r -= w
+            if r <= 0:
+                pick = name
+                break
+        if pick == "wander":
+            self._record_choice(sim, "wander", "no place in mind, just swimming")
+            self._set_mode(sim, "cruise")
+            # _set_mode only resets the timer when the mode changes, and
+            # the fish is already cruising: reset it here, or it would
+            # decide again on the very next step.
+            self.mode_t = self.rng.uniform(4.0, 9.0)
+            self.want = self.rng.uniform(0.5, 0.8)
+            self.cruise_a = self.a + self.rng.uniform(-0.6, 0.6)
+            self.cruise_th = self.rng.uniform(-0.2, 0.2)
+        elif pick == "food_spot":
+            self._record_choice(sim, "food_spot",
+                                "checking where food showed up before")
+            self._set_mode(sim, "cruise")
+            self.mode_t = self.rng.uniform(4.0, 9.0)
+            self.want = self.rng.uniform(0.5, 0.8)
+            to = spot - self.p
+            d = max(np.linalg.norm(to), 1e-6)
+            self.cruise_a = np.arctan2(to[2], to[0])
+            self.cruise_th = np.arcsin(np.clip(to[1] / d, -0.6, 0.6))
+        else:
+            self._record_choice(sim, "anemone", "going to visit the anemone")
+            self._set_mode(sim, "to_anemone")
+
+    def _decide_rest(self, sim):
+        # it has arrived where it meant to rest. Rest here, or pass by and
+        # keep swimming? The odds come from memory: this is the spot it has
+        # rested at most, and it has been swimming a while.
+        fav = sim.life.favorite_rest() if sim.life is not None else None
+        target = self.rest_target(sim)
+        p = 0.50
+        remembered = {}
+        if fav is not None and np.linalg.norm(target - fav) < 0.3:
+            remembered["favourite_rest"] = True
+            p += 0.20
+        if sim.time - self.last_rest_end > 60.0:
+            p += 0.10
+        p = float(np.clip(p, 0.20, 0.85))
+        if self.rng.random() < p:
+            why = "resting here" + (", its favourite spot"
+                                    if remembered.get("favourite_rest") else "")
+            self._record_choice(sim, "rest", why,
+                                remembered=remembered or None, p=p)
+            self.last_rest_start = sim.time
+            self._set_mode(sim, "rest")
+            self.rest_t = self.rng.uniform(2.0, 5.0)
+            return True
+        self._record_choice(sim, "pass", "passed the anemone by, kept swimming",
+                            p=p)
+        self._decide_cruise(sim)
+        return False
+
+    def _give_up(self, sim, why):
+        # it chose to stop what it was doing: the hunt is not worth it, or
+        # it has had enough. Not a failure — a choice.
+        self._record_choice(sim, "give_up", why)
+        if self.mode == "hunt":
+            sim.room.receipt(sim.time, "choice_outcome", chose="hunt", paid=False)
+        self._decide_cruise(sim)
+
     def step(self, dt, sim):
         rng = self.rng
         # --- the heading it wants drifts, so it wanders instead of circling
         self.cruise_a += 0.45 * np.sqrt(dt) * rng.normal()
         self.cruise_th += -0.30 * self.cruise_th * dt + 0.25 * np.sqrt(dt) * rng.normal()
         self.cruise_th = np.clip(self.cruise_th, -0.45, 0.45)
-        # --- what it is doing
+        # --- what it is doing: it chooses, nothing is forced. Every branch
+        # below is a decision moment, not a rule. The fish sees (vision)
+        # and remembers (memory), and picks. A pick is recorded as a memory.
         self.mode_t -= dt
-        if self.mode == "cruise" and sim.morsel is not None and sim.morsel["age"] > PREY_PAUSE:
-            self._set_mode(sim, "hunt")
-        elif self.mode == "cruise" and self.mode_t <= 0:
-            r = rng.random()
-            if r < 0.30:
-                self._set_mode(sim, "to_anemone")
-            else:
-                self.mode_t = rng.uniform(4.0, 9.0)
-                self.want = rng.uniform(0.5, 0.8)
-                # the memory: half the time, instead of wandering at random, it
-                # goes to check the place food appeared most recently
-                spot = sim.life.food_spot() if sim.life is not None else None
-                if spot is not None and rng.random() < 0.5:
-                    to = spot - self.p
-                    d = max(np.linalg.norm(to), 1e-6)
-                    self.cruise_a = np.arctan2(to[2], to[0])
-                    self.cruise_th = np.arcsin(np.clip(to[1] / d, -0.6, 0.6))
-        elif self.mode == "to_anemone":
-            if np.linalg.norm(self.p - self.rest_target(sim)) < 0.25:
-                self._set_mode(sim, "rest")
-                self.rest_t = rng.uniform(2.0, 5.0)
+        if self.mode == "cruise":
+            if (sim.morsel is not None and sim.morsel["age"] > PREY_PAUSE
+                    and sim.time >= self.ignore_until):
+                self._decide_morsel(sim)
             elif self.mode_t <= 0:
-                self._set_mode(sim, "cruise")
+                self._decide_cruise(sim)
+        elif self.mode == "to_anemone":
+            if (sim.morsel is not None and sim.morsel["age"] > PREY_PAUSE
+                    and sim.time >= self.ignore_until):
+                # on its way somewhere, and food appears in its eye view:
+                # it can change its mind and go for it, or carry on.
+                self._decide_morsel(sim, rest_factor=0.8)
+            elif np.linalg.norm(self.p - self.rest_target(sim)) < 0.25:
+                self._decide_rest(sim)
+            elif self.mode_t <= 0:
+                self._record_choice(sim, "give_up",
+                                    "gave up going to the anemone")
+                self._decide_cruise(sim)
         elif self.mode == "rest":
             self.rest_t -= dt
-            if self.rest_t <= 0 or self.mode_t <= 0:
-                self._set_mode(sim, "cruise")
+            if (sim.morsel is not None and sim.morsel["age"] > PREY_PAUSE
+                    and sim.time >= self.ignore_until):
+                # comfortable where it is: leaving early takes more wanting.
+                if self._decide_morsel(sim, rest_factor=0.6):
+                    self.last_rest_end = sim.time
+            elif self.rest_t <= 0 or self.mode_t <= 0:
+                self._record_choice(sim, "leave_rest", "rested enough, moving on")
+                self.last_rest_end = sim.time
+                self._decide_cruise(sim)
         elif self.mode == "hunt":
-            if sim.morsel is None or self.mode_t <= 0:
-                self._set_mode(sim, "cruise")
+            if sim.morsel is None:
+                # the morsel is gone: eaten (it paid) or faded. The hunt is
+                # over either way; the outcome was recorded where it ended.
+                self._decide_cruise(sim)
+            elif self.mode_t <= 0:
+                self._give_up(sim, "had enough of this hunt")
+            elif self._sees_morsel(sim) is None and rng.random() < 0.08 * dt:
+                # while it hunts, it can still change its mind: if the
+                # morsel leaves its eye view, it may give up on the chase.
+                self._give_up(sim, "lost sight of the morsel")
         # --- where it wants to go, and how hard it wants to try
         if self.mode == "cruise":
             want_a, want_th, want = self.cruise_a, self.cruise_th, self.want
@@ -1172,6 +1366,12 @@ class FishLife:
         self.count = 0       # memories in the file, loaded + new
         self.food = {}       # rounded spawn pos -> {"n": times food appeared, "lt": last seen}
         self.rests = {}      # rounded rest pos -> times it rested there
+        # v1.3.0 — what it chose, and whether it paid off. Rebuilt from the
+        # life file on load, so past choices shape future ones: hunting
+        # that paid off before makes hunting more likely next time.
+        self.choice_stats = {"hunt": {"n": 0, "paid": 0},
+                             "ignore": {"n": 0}, "rest": {"n": 0},
+                             "pass": {"n": 0}, "give_up": {"n": 0}}
         self._fh = None
         if path is not None:
             self.load()
@@ -1207,6 +1407,15 @@ class FishLife:
                     elif ev == "fish_mode" and r.get("to") == "rest" and r.get("pos") is not None:
                         key = tuple(round(float(x), 1) for x in r["pos"])
                         self.rests[key] = self.rests.get(key, 0) + 1
+                    elif ev == "choice" and r.get("chose") is not None:
+                        # a choice it made: count what it picked
+                        slot = self.choice_stats.setdefault(
+                            r["chose"], {"n": 0, "paid": 0})
+                        slot["n"] += 1
+                    elif ev == "choice_outcome" and r.get("chose") == "hunt":
+                        # whether a hunt it chose paid off (it ate)
+                        if r.get("paid"):
+                            self.choice_stats["hunt"]["paid"] += 1
         except FileNotFoundError:
             pass   # first run: no life yet, the fish starts fresh
 
@@ -1225,6 +1434,11 @@ class FishLife:
         elif event == "fish_mode" and kw.get("to") == "rest" and kw.get("pos") is not None:
             key = tuple(round(float(x), 1) for x in kw["pos"])
             self.rests[key] = self.rests.get(key, 0) + 1
+        elif event == "choice" and kw.get("chose") is not None:
+            slot = self.choice_stats.setdefault(kw["chose"], {"n": 0, "paid": 0})
+            slot["n"] += 1
+        elif event == "choice_outcome" and kw.get("chose") == "hunt" and kw.get("paid"):
+            self.choice_stats["hunt"]["paid"] += 1
 
     def age_now(self, sim_time):
         # how long the fish has lived in total: before this run + this run
@@ -1254,6 +1468,15 @@ class FishLife:
             return None
         key = max(self.rests, key=lambda k: self.rests[k])
         return np.array(key, float)
+
+    def hunt_success_rate(self):
+        # how often a hunt it chose paid off (it ate). None if it has never
+        # chosen to hunt yet — then the past says nothing, and the choice
+        # rests on vision and memory alone.
+        n = self.choice_stats["hunt"]["n"]
+        if n == 0:
+            return None
+        return self.choice_stats["hunt"]["paid"] / n
 
     def close(self):
         if self._fh is not None:
@@ -1332,7 +1555,7 @@ class Room:
             morsel["visible"] = False
 
     def export(self):
-        return {"app": "ASCII Clownfish Live", "version": "1.2.0",
+        return {"app": "ASCII Clownfish Live", "version": "1.3.0",
                 "room": {"units": self.units, "gridSize": self.grid_size,
                          "bounds": self.bounds},
                 "objects": list(self.objects.values()),
@@ -1358,6 +1581,12 @@ class LiveSim:
         self.morsel_eaten = None
         self.next_morsel_at = 8.0 + self.rng.uniform(0, 10.0)
         self._last_checkpoint = 0.0
+        # v1.3.0 — what the fish chose (its choices, counted here for verify;
+        # the memories themselves live in the life file)
+        self.choices = {"sightings": 0, "hunt": 0, "ignore": 0, "rest": 0,
+                        "pass": 0, "give_up": 0, "hunt_paid": 0,
+                        "wander": 0, "food_spot": 0, "anemone": 0,
+                        "leave_rest": 0}
         # let the arms settle into the surge before the first frame
         place, yaw, roll = self.fish.pose()
         for _ in range(WARM):
@@ -1387,10 +1616,20 @@ class LiveSim:
                 self.next_morsel_at = self.rng.uniform(PREY_MIN_GAP, PREY_MAX_GAP)
                 self.room.receipt(self.time, "morsel_eaten",
                                   pos=[round(float(x), 2) for x in m["pos"]])
+                # the choice paid off: it chose to hunt, and it ate.
+                if self.fish.mode == "hunt":
+                    self.choices["hunt_paid"] += 1
+                    self.room.receipt(self.time, "choice_outcome",
+                                      chose="hunt", paid=True)
             elif m["age"] > PREY_LIFE:
+                was_hunting = self.fish.mode == "hunt"
                 self.morsel = None
                 self.next_morsel_at = self.rng.uniform(PREY_MIN_GAP, PREY_MAX_GAP)
                 self.room.receipt(self.time, "morsel_faded")
+                # it chose to hunt and the morsel faded uneaten: it did not pay.
+                if was_hunting:
+                    self.room.receipt(self.time, "choice_outcome",
+                                      chose="hunt", paid=False)
         if self.morsel_eaten is not None and self.time - self.morsel_eaten["t"] > 0.7:
             self.morsel_eaten = None
 
@@ -1449,7 +1688,9 @@ class LiveSim:
                 "fav_rest": fav,
                 # the vision, for the HUD: what the fish is looking at, and
                 # the rune's finite identity for this view (the 7 cogs)
-                **self._vision(),}
+                **self._vision(),
+                # the choice, for the HUD: the last thing it chose, and why
+                "choice": f.choice, "choice_why": f.choice_why,}
 
     def _vision(self):
         # what the fish sees right now, through the Vision Rune's formula.
@@ -1548,6 +1789,15 @@ def verify(seconds=70, seed=None, outdir="verify", life_path=None):
         "morsel_spawns": sum(1 for r in receipts if r["event"] == "morsel_spawn"),
         "morsel_eaten": sum(1 for r in receipts if r["event"] == "morsel_eaten"),
         "morsel_faded": sum(1 for r in receipts if r["event"] == "morsel_faded"),
+        # v1.3.0 — what the fish chose. A fish that hunts every time it
+        # sees food is not choosing, it is still forced; a fish that never
+        # hunts is not choosing either. A real mix is the proof.
+        "choices": dict(SIM.choices),
+        "choice_mix_hunt_share": (
+            round(SIM.choices["hunt"] / max(SIM.choices["hunt"] + SIM.choices["ignore"], 1), 2)
+            if SIM.choices["sightings"] else None),
+        "hunt_success_rate": (
+            SIM.life.hunt_success_rate() if SIM.life is not None else None),
         "free": bool(min(r["distance"] for r in repeat) > 0.5 and heading_spread > 0.5),
     }
     with open(os.path.join(outdir, "report.json"), "w") as fh:

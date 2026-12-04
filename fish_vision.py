@@ -317,7 +317,7 @@ def encode_view(sim, image):
     rec = {
         "rune_id": RUNE_ID,
         "schema": SCHEMA,
-        "applied": "ascii-clownfish-live fish eye v1.2.0",
+        "applied": "ascii-clownfish-live fish eye v1.3.0",
         "source": "NCO_VISION_RUNE_VR001 (#11 in the 21 immutables)",
         "image_id": "FISH-EYE-{:.3f}".format(sim.time),
         "sim_time": round(float(sim.time), 3),

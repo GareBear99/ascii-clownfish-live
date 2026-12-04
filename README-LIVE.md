@@ -1,9 +1,10 @@
 # ASCII Clownfish — LIVE
 
 The clownfish, live. Not a video. The fish is a free entity in a live room:
-it steers itself, wanders, visits the anemone and rests among the arms, hunts
-a morsel when one appears, and turns back at the room's edge. Nothing is
-precomputed, nothing loops, every run is a different swim.
+it steers itself, wanders, visits the anemone and rests among the arms,
+chooses whether to hunt a morsel when one appears — it can ignore it and keep
+swimming — and turns back at the room's edge. Nothing is precomputed, nothing
+loops, every run is a different swim.
 
 Based on ASCII Lab's clownfish.py (the fish and anemone geometry and the
 renderer are theirs); the swimmer is replaced by a live one, and the room
@@ -53,6 +54,34 @@ python3 live_clownfish.py vision 12.0 eye.png --seed 1
 Renders the eye view at 12 seconds to `eye.png`, with the rune record next
 to it as `eye.json` (token, image hash, decode check).
 
+## The choice (v1.3.0)
+
+The fish chooses now. Nothing is forced. When it sees a morsel in its eye
+view, it chooses whether to hunt it — weighted by what it sees and remembers
+(dead center, food was good in that spot before, its past hunts paid off)
+but never forced. When it is near the anemone, it chooses whether to rest
+there — more likely at its favourite rest spot, more likely if it has not
+rested for a while — but it can pass it by. It can change its mind: food
+appears on its way to the anemone and it may go for it instead; the morsel
+leaves its view while it hunts and it may give up. Every choice is recorded
+in `fish-life.jsonl` as a memory, so its choices shape its future choices,
+and the choice stats carry over when you close it and open it tomorrow. The
+HUD shows the choice as a third line, under the memory and vision lines, in
+warm amber: what it chose, and why.
+
+In a 10-minute run it saw food 14 times, hunted 10, ignored 4; rested 11
+times, passed the anemone by 8. A fish that hunts every time it sees food is
+not choosing — it is still forced. This one is not.
+
+```sh
+python3 choice_check.py 600 1
+```
+
+Runs the sim for 10 minutes and prints the choice distribution (how many
+times it hunted vs ignored, rested vs passed by) plus the memory round-trip
+(save then restart — memories, age, favourite rest and choice stats carry
+over).
+
 ## Files
 
 - `live_clownfish.py` — the live simulation (fish + anemone + room + renderer)
@@ -60,6 +89,10 @@ to it as `eye.json` (token, image hash, decode check).
 - `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
 - `VISION-RUNE.md` — how the fish sees, and the Vision Rune, in plain language
 - `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
+- `live-clownfish-choice.gif` — the fish choosing: ignoring a morsel, resting at its favourite spot, then hunting (its main view)
+- `choice_check.py` — the choice distribution check (long run + memory round-trip)
+- `choice_moments.py` — find the choice moments in a long run (ignores, passes, give-ups)
+- `render_choice_gif.py` — render the choice GIF (finds a window with an ignore + a hunt)
 - `terminal_player.py` — the ANSI true-color terminal player
 - `tail_sway.py` — the original body-wave example, unchanged
 - `run-live.sh` — launcher (installs numpy + Pillow on first run if needed)

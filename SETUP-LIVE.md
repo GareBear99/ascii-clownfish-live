@@ -26,12 +26,14 @@ Screen. The fish needs a big window to show every letter.
 
 The orange clownfish swimming around its anemone, in letters. It wanders on
 its own, it goes and rests among the anemone's arms, and when a little morsel
-shows up it goes for it flat out and eats it. The anemone's arms bend and
-light up when the fish brushes past them. The bottom of the screen shows the
-code that is driving the picture right now.
+shows up it chooses whether to go for it — sometimes he chases it flat out
+and eats it, sometimes he ignores it and keeps swimming. The anemone's arms
+bend and light up when the fish brushes past them. The bottom of the screen
+shows the code that is driving the picture right now.
 
 The top of the screen shows what the fish remembers: how many memories it
-has, how old it is, and where its favourite rest spot is.
+has, how old it is, and where its favourite rest spot is. Under that, what
+he is looking at. Under that, in warm amber, what he just chose — and why.
 
 ## He remembers you (well, his life)
 
@@ -52,6 +54,24 @@ works through the Vision Rune: his view is put through the rune's formula,
 and the picture he sees is hash-checked, so what you see is exactly what he
 saw. There is a short GIF of his eye view in the repo if you want to see it
 without running him.
+
+## He chooses now
+
+Nothing is forced on him any more. When he sees a morsel he chooses whether
+to go for it — sometimes he chases it, sometimes he ignores it and keeps
+swimming. When he is near the anemone he chooses whether to rest there or
+pass it by. He can change his mind halfway: food shows up while he is on
+his way somewhere and he may turn and go for it instead. The amber line at
+the top of the screen tells you what he just chose and why — for example
+`chose hunt - saw morsel 1.31m, food was here before`, or `chose ignore -
+ignored morsel 1.6m, kept swimming`.
+
+And he remembers what he chose. Every choice is saved in his life file
+alongside the eats and rests, so what he chose yesterday shapes what he
+chooses tomorrow: hunting that paid off before makes him more likely to hunt
+again. He still stays in the room and he still moves — that is the room and
+him being a fish, not a rule. There is a short GIF of him choosing in the
+repo if you want to see it without running him.
 
 ## If it is choppy
 

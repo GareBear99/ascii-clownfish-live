@@ -23,6 +23,34 @@ and pitch, and it is bound to the Vision Rune's formula: the view's features
 form a canonical token, and the image is hash-checked, so the image you see
 is exactly what the fish saw. See `VISION-RUNE.md`.
 
+## What the fish chooses
+
+The fish chooses now. Nothing is forced. It sees a morsel in its eye view
+and it may go for it — or it may ignore it and keep swimming. It is near the
+anemone and it may rest there — or it may pass it by and find somewhere new.
+It reacts to what it sees and remembers, but nothing tells it it HAS to. It
+decides, every moment, for itself.
+
+![The fish choosing — ignoring a morsel, resting, then hunting](live-clownfish-choice.gif)
+
+In these 6 seconds: it ignores a morsel 1.6 m away and keeps swimming, then
+it rests at its favourite spot, then it sees a morsel and goes for it —
+because food was there before, and because its past hunts paid off. The
+amber line under the vision line is the choice: what it chose, and why.
+
+Memory is the past — where food showed up before, where it likes to rest,
+how its past hunts went. Vision is the present — the morsel dead center,
+the anemone looming large. The fish uses both to choose, and every choice
+is recorded as a memory, so its choices shape its future choices: hunting
+that paid off before makes hunting more likely next time. A fish that hunts
+every time it sees food is not choosing — it is still forced. In a 10-minute
+run it saw food 14 times, hunted 10, and ignored 4; it rested 11 times and
+passed the anemone by 8.
+
+It still stays in the room (that is the room, not a rule on the fish) and it
+still moves. It is still the little rule brain — but now it chooses instead
+of being forced. See the v1.3.0 section below.
+
 ## Run it (Mac)
 
 1. Get it. Open Terminal and run:
@@ -63,17 +91,56 @@ true-color terminal at least 91 columns by 73 rows.
 ## What it is
 
 The fish is a free entity in a live room. It steers itself, wanders, visits
-the anemone and rests among the arms, hunts a morsel when one appears, and
-turns back at the room's edge. The anemone is a separate entity, and its arms
-bend and light up when the fish brushes past them. The room holds the
-entities, updates them every frame, and draws the room. That is the live
-environment.
+the anemone and rests among the arms, chooses whether to hunt a morsel when
+one appears — it can ignore it and keep swimming — and turns back at the
+room's edge. The anemone is a separate entity, and its arms bend and light
+up when the fish brushes past them. The room holds the entities, updates
+them every frame, and draws the room. That is the live environment.
 
 This is not the fixed 22-second loop. There is no loop. The fish is alive in
 the room.
 
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
+
+## v1.3.0 — the fish chooses
+
+Nothing is forced any more. Before, the fish HAD to hunt when it saw food,
+HAD to rest in the anemone sometimes, HAD to turn back at the wall in a
+fixed way. Now it chooses.
+
+- **It sees a morsel, it chooses whether to hunt it.** The choice is
+  weighted by what it sees and remembers: more likely if the morsel is dead
+  center in its eye view, more likely if food was good in that spot before,
+  more likely if its past hunts paid off — but never forced. It can ignore
+  the morsel and keep swimming, and it does: in a 10-minute run it saw food
+  14 times, hunted 10, ignored 4.
+- **It is near the anemone, it chooses whether to rest there.** More likely
+  at its favourite rest spot, more likely if it has not rested for a while —
+  but it can pass it by. In that same run it rested 11 times and passed by 8.
+- **It can change its mind.** On its way to the anemone, food appears in its
+  eye view and it may go for it instead. While it hunts, the morsel may
+  leave its view and it may give up on the chase. While it rests, a morsel
+  may tempt it out early — leaving early takes more wanting.
+- **It chooses a new direction when it is done.** Wandering, checking where
+  food showed up before, or visiting the anemone — a weighted pick, not a
+  fixed rule.
+
+Every choice is recorded in `fish-life.jsonl` as a memory, alongside the
+eats and rests, so the fish's choices become part of its life and shape its
+future choices. The memory now keeps choice stats: how many hunts it chose,
+how many paid off, how many times it ignored food, rested, passed by, gave
+up. Those stats carry over when you close it and open it tomorrow — the fish
+remembers what it chose, not just what happened to it.
+
+The HUD shows the choice as a third line, under the memory and vision lines,
+in warm amber: what it chose, and why — for example
+`chose hunt - saw morsel 1.31m, food was here before` or
+`chose ignore - ignored morsel 1.6m, kept swimming`.
+
+It still stays in the room (that is the room, not a requirement on the fish)
+and it still moves. It is still the little rule brain — but now it chooses
+instead of being forced. No LLM brain, no talking, no voice, no other fish.
 
 ## v1.2.0 — the fish sees
 
@@ -159,6 +226,10 @@ morsels it ate. Two different seeds must give two different swims.
 - `assets/IMG-VISION-001.png` — the picture bound to the rune, the picture that describes how we gave the fish vision
 - `VISION-RUNE.md` — how the fish sees, and the Vision Rune, in plain language
 - `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
+- `live-clownfish-choice.gif` — the fish choosing: ignoring a morsel, resting at its favourite spot, then hunting (its main view)
+- `choice_check.py` — the choice distribution check (long run + memory round-trip)
+- `choice_moments.py` — find the choice moments in a long run (ignores, passes, give-ups)
+- `render_choice_gif.py` — render the choice GIF (finds a window with an ignore + a hunt)
 - `terminal_player.py` — the ANSI true-color terminal player
 - `tail_sway.py` — the original body-wave example, unchanged
 - `run-live.sh` — launcher (installs numpy + Pillow on first run if needed)
@@ -210,6 +281,8 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Status
 
+v1.3.0 — the fish chooses (full choice-based autonomy, nothing forced:
+memory + vision drive its choices, every choice recorded as a memory).
 v1.2.0 — the fish sees (first-person eye view + the Vision Rune).
 v1.1.0 — the fish remembers (memory + a life that carries over).
 v1.0.0 — the working original live fish. The video version (the fixed
