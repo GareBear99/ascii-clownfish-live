@@ -3,6 +3,12 @@
 A live ASCII clownfish. Not a video. The fish swims on its own in a room, it
 never repeats, and every time you run it is a different swim.
 
+## The ASCII clownfish
+
+The fish himself, swimming free in his room. Live ASCII, not a video.
+
+![The ASCII clownfish, swimming free](live-clownfish.gif)
+
 ## Watch it swim
 
 The live fish, swimming free. This is a slice of the live simulation — every
