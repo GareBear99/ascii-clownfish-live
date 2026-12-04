@@ -23,6 +23,35 @@ and pitch, and it is bound to the Vision Rune's formula: the view's features
 form a canonical token, and the image is hash-checked, so the image you see
 is exactly what the fish saw. See `VISION-RUNE.md`.
 
+It sees through the **Vision Rune** (NCO_VISION_RUNE_VR001, #11 in the 21
+immutables). The rune is a mathematical formula — a finite identity drawn as
+a symbol, token `VR1|ORI=N|CENTER=1|COGS=1011001|CHORDS=03,26|EYE=56|CHK=PASS`.
+This is the picture bound to it — the picture that describes how we gave
+the fish vision:
+
+![The Vision Rune, IMG-VISION-001](assets/IMG-VISION-001.png)
+
+The fish's view is put through that same formula: the view's features
+(heading, center, the 7 sectors, the sector pairs, where it is looking)
+form a canonical token for the view, and the image the fish sees is hashed
+(SHA-256) and bound to that token — so the image is exactly what the fish
+saw, hash-checked, not a random picture. See `VISION-RUNE.md` and
+`vision_rune_spec.json` (the formula and the picture are stored in the repo;
+the whole 6 MB NCO package is not copied here).
+
+The HUD shows a vision line under the memory line: what the fish is looking
+at, how far away it is, and the rune's 7 cogs for this view — for example
+`sees morsel 0.8m | cogs 0011110`.
+
+To render what the fish sees at a time:
+
+```sh
+python3 live_clownfish.py vision 12.0 eye.png --seed 1
+```
+
+That saves the eye view to `eye.png` and the rune record next to it as
+`eye.json` (token, image hash, decode check).
+
 ## What the fish chooses
 
 The fish chooses now. Nothing is forced. It sees a morsel in its eye view
@@ -38,18 +67,78 @@ it rests at its favourite spot, then it sees a morsel and goes for it —
 because food was there before, and because its past hunts paid off. The
 amber line under the vision line is the choice: what it chose, and why.
 
+- **It sees a morsel, it chooses whether to hunt it.** More likely if the
+  morsel is dead center in its eye view, more likely if food was good in
+  that spot before, more likely if its past hunts paid off — but never
+  forced. In a 10-minute run it saw food 14 times, hunted 10, ignored 4.
+- **It is near the anemone, it chooses whether to rest there.** More likely
+  at its favourite rest spot, more likely if it has not rested for a while —
+  but it can pass it by. In that same run it rested 11 times and passed by 8.
+- **It can change its mind.** On its way to the anemone, food appears in its
+  eye view and it may go for it instead. While it hunts, the morsel may
+  leave its view and it may give up on the chase. While it rests, a morsel
+  may tempt it out early.
+- **It chooses a new direction when it is done.** Wandering, checking where
+  food showed up before, or visiting the anemone — a weighted pick, not a
+  fixed rule.
+
+Every choice is recorded in `fish-life.jsonl` as a memory, alongside the
+eats and rests, so the fish's choices become part of its life and shape its
+future choices. The HUD shows the choice as a third line, under the memory
+and vision lines, in warm amber: what it chose, and why — for example
+`chose hunt - saw morsel 1.31m, food was here before` or
+`chose ignore - ignored morsel 1.6m, kept swimming`.
+
 Memory is the past — where food showed up before, where it likes to rest,
 how its past hunts went. Vision is the present — the morsel dead center,
 the anemone looming large. The fish uses both to choose, and every choice
 is recorded as a memory, so its choices shape its future choices: hunting
 that paid off before makes hunting more likely next time. A fish that hunts
-every time it sees food is not choosing — it is still forced. In a 10-minute
-run it saw food 14 times, hunted 10, and ignored 4; it rested 11 times and
-passed the anemone by 8.
+every time it sees food is not choosing — it is still forced.
 
 It still stays in the room (that is the room, not a rule on the fish) and it
-still moves. It is still the little rule brain — but now it chooses instead
-of being forced. See the v1.3.0 section below.
+still moves. No LLM brain, no talking, no voice, no other fish. Later, once
+LLMBuilder 3.0 is up, this fish will be its showcase.
+
+## The fish remembers
+
+Every time it eats, rests somewhere, or changes what it is doing, that is a
+memory, and it is saved in `fish-life.jsonl` next to the program. One
+record per line, about 60 bytes each, kept forever — nothing is ever
+deleted.
+
+It uses its memories: it checks the spots where food showed up before
+first, and it rests at its favourite spot — the place it has rested at
+most. When you close it and open it tomorrow, it is the same fish, just
+older. The top of the screen shows what it remembers: how many memories it
+has, how old it is in total, and where its favourite rest spot is.
+
+On a first run there are no memories yet, so it behaves exactly as the
+working original did. The memory grows from there.
+
+## The depth
+
+Things far away sit in deeper water now: they lose a little light and their
+letters soften, while the fish and the anemone stay sharp and bright. The
+far red coral is the clearest example — darker pink, soft dots instead of
+sharp branches — and the fish is untouched. Nothing closer than a little
+way out changes at all; the farthest things lose about 30% of their light.
+
+The shadow blur is changeable from the command line. It only changes how
+much far things soften; the darkness stays as it is unless you change that
+too:
+
+```sh
+sh run-live.sh --depth-blur 0
+```
+
+Turns the blur off: far things stay sharp (they still go darker with
+depth). `--no-depth-blur` means the same thing. `--depth-blur 0.5` is half
+the blur — only the farthest things soften. `1.0` is the full blur, the
+default, what you see when you run it with no toggle. The darkness has its
+own toggle the same way: `--depth-dark 0` turns the darkening off,
+`--depth-dark 0.15` halves it. Both toggles also work on single frames.
+See `README-LIVE.md` for the full note.
 
 ## Run it (Mac)
 
@@ -102,223 +191,6 @@ the room.
 
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
-
-## v1.3.4 — depth, and a toggle for the blur
-
-Things far away sit in deeper water now: they lose a little light and their
-letters soften, while the fish and the anemone stay sharp and bright. The
-far red coral is the clearest example — darker pink, soft dots instead of
-sharp branches — and the fish is untouched. Nothing closer than a little
-way out changes at all; the farthest things lose about 30% of their light.
-
-The shadow blur is changeable from the command line. It only changes how
-much far things soften; the darkness stays as it is unless you change that
-too:
-
-```sh
-sh run-live.sh --depth-blur 0
-```
-
-Turns the blur off: far things stay sharp (they still go darker with
-depth). `--no-depth-blur` means the same thing. `--depth-blur 0.5` is half
-the blur — only the farthest things soften. `1.0` is the full blur, the
-default, what you see when you run it with no toggle. The darkness has its
-own toggle the same way: `--depth-dark 0` turns the darkening off,
-`--depth-dark 0.15` halves it. Both toggles also work on single frames.
-See `README-LIVE.md` for the full note.
-
-The main GIF and the choice GIF on this page were re-rendered from the new
-code, so they show the depth. The eye GIF is unchanged — it is a
-first-person view from the fish's own eyes, and the depth is a property of
-the main view. Nothing else changed: the fish still swims free, remembers,
-sees, and chooses, exactly as in v1.3.3.
-
-## v1.3.3 — back to v1.3.0, exactly
-
-Gary asked to go back to v1.3.0, deliberately. So this release IS v1.3.0 —
-the same files, byte for byte. v1.3.1 and v1.3.2 tried to fix the fins and
-did not match it, so they are superseded. The main GIF and the choice GIF
-in this release were v1.3.0's own GIFs, restored exactly as they were — not
-re-rendered, not tweaked. (The GIFs on the front page are now v1.3.4's
-re-renders, showing the depth.) The fish you see here is the 1.3: thin-line
-fins in the right orange, the purple tone and glow, choosing to ignore a
-morsel and keep swimming.
-
-The one thing kept from the later versions is the em-dash crash fix: the
-vision fallback line is a plain hyphen, not the em dash the glyph atlas
-does not have (it would have crashed the renderer if vision failed to
-load). That changes nothing you can see — it only shows when vision fails
-to import. Everything else is v1.3.0 exactly: same memory, same vision,
-same choice, same modes, same HUD, same GIFs.
-
-## v1.3.2 — the fins are v1.3.0's again (SUPERSEDED in v1.3.3 — its GIFs were re-rendered, not v1.3.0's)
-
-v1.3.1 changed the wrong thing. It changed the fins' characters — thin line
-glyphs to shading letters — but the fins' characters were never the problem.
-The issue was the fin pigment, the colour, and the thin lines were right
-all along. So v1.3.2 puts the thin-line fins back, exactly as in v1.3.0.
-
-The pigment, measured: the fin ink is bright orange — the fin strokes read
-(218, 162, 118), the same orange as the body. The thin lines carry it. What
-made the fins read as dark blocks in v1.3.1 was the shading letters: they
-made the dark purple margin band render as dense letters, so the fins looked
-like solid dark blocks. Thin lines again, and the margin is a thin dark edge,
-not a block. Raising the fin ink was tested and does not help — the ink is
-already near full brightness, and pushing it further gains almost nothing —
-so the ink stays exactly as v1.3.0 has it. The rendered frames are
-byte-identical to v1.3.0's. The fish IS v1.3.0 again, in every way: same
-memory, same vision, same choice, same modes, same HUD.
-
-The purple tone and glow are back too. The choice GIF had lost its purple:
-the nearest-neighbour downscale was dropping the anemone's thin purple arms
-when shrinking the frames 3×. The choice GIF now uses a blending downscale,
-which keeps the thin purple arms, matching v1.3.0. The main GIF uses
-nearest-neighbour, which matches v1.3.0 there.
-
-The em-dash crash fix from v1.3.1 stays: the vision fallback line is a
-plain hyphen now, not the em dash the glyph atlas does not have.
-
-The main GIF and the choice GIF on this page were re-rendered from the
-reverted code. The eye GIF is unchanged — it is a first-person view from
-the fish's own eyes, and its own fins are never in it. The revert is also
-applied to the laptop ladder zips for every earlier version, so no version
-shows the v1.3.1 shading-letter fins.
-
-## v1.3.1 — the fins are ASCII now
-
-The fins were wrong. The body is clean orange and white ASCII with a clear
-gradient, but the tail fin, the dorsal fin and the pectoral fins rendered as
-dark, dense, flat shapes — they read as solid blocks, not as ASCII art. Gary
-spotted it running the older versions on his laptop.
-
-The cause: the fins were drawn with thin line glyphs (`|`, `-`, `/`, `\`)
-while the body uses the heavy shading letters (`$QB%8&0#@oauenjzt[]{}<>rcvx+=1il!;:,"`).
-A line glyph covers about half as much of its cell as a shading letter
-(the `-` glyph covers only 4.7% of the cell), so at the same ink colour the
-fins looked about twice as dim as the body — and the line glyphs never change
-with brightness, so the fins had no gradient at all. About a quarter of the
-fin cells sit in the dark purple margin band, which made it worse. In
-sapozhkov's original preview (a painted image with blur and glow) the thin
-lines glow and look fine; in a terminal they read as dark solid blocks.
-
-The fix: the fins now use the same shading letters as the body, chosen by
-their own brightness — the inner orange takes the heavy letters, the margin
-band takes a medium letter, the rim takes a heavy pale letter. Same shape,
-same colours, same brightness — only the letters changed. The fins now read
-as ASCII art, with the same gradient as the rest of the fish, matching the
-original.
-
-Also fixed in this release: the vision fallback line used an em dash (`—`)
-that the 96-glyph atlas does not have, so it would have crashed the renderer
-if the vision module ever failed to load. It is a plain hyphen now.
-
-The main GIF and the choice GIF on this page were re-rendered from the fixed
-code, so the front page shows the fixed fish. The eye GIF is unchanged — it
-is a first-person view from the fish's own eyes, and its own fins are never
-in it. The fix is also applied to the laptop ladder zips for every earlier
-version (v1.0.0–v1.3.0), so no version shows the old dark fins.
-
-## v1.3.0 — the fish chooses
-
-Nothing is forced any more. Before, the fish HAD to hunt when it saw food,
-HAD to rest in the anemone sometimes, HAD to turn back at the wall in a
-fixed way. Now it chooses.
-
-- **It sees a morsel, it chooses whether to hunt it.** The choice is
-  weighted by what it sees and remembers: more likely if the morsel is dead
-  center in its eye view, more likely if food was good in that spot before,
-  more likely if its past hunts paid off — but never forced. It can ignore
-  the morsel and keep swimming, and it does: in a 10-minute run it saw food
-  14 times, hunted 10, ignored 4.
-- **It is near the anemone, it chooses whether to rest there.** More likely
-  at its favourite rest spot, more likely if it has not rested for a while —
-  but it can pass it by. In that same run it rested 11 times and passed by 8.
-- **It can change its mind.** On its way to the anemone, food appears in its
-  eye view and it may go for it instead. While it hunts, the morsel may
-  leave its view and it may give up on the chase. While it rests, a morsel
-  may tempt it out early — leaving early takes more wanting.
-- **It chooses a new direction when it is done.** Wandering, checking where
-  food showed up before, or visiting the anemone — a weighted pick, not a
-  fixed rule.
-
-Every choice is recorded in `fish-life.jsonl` as a memory, alongside the
-eats and rests, so the fish's choices become part of its life and shape its
-future choices. The memory now keeps choice stats: how many hunts it chose,
-how many paid off, how many times it ignored food, rested, passed by, gave
-up. Those stats carry over when you close it and open it tomorrow — the fish
-remembers what it chose, not just what happened to it.
-
-The HUD shows the choice as a third line, under the memory and vision lines,
-in warm amber: what it chose, and why — for example
-`chose hunt - saw morsel 1.31m, food was here before` or
-`chose ignore - ignored morsel 1.6m, kept swimming`.
-
-It still stays in the room (that is the room, not a requirement on the fish)
-and it still moves. It is still the little rule brain — but now it chooses
-instead of being forced. No LLM brain, no talking, no voice, no other fish.
-
-## v1.2.0 — the fish sees
-
-The fish sees now, out of its own eyes. A first-person view from its eye
-position in the room, looking along its heading and pitch: the anemone arms
-looming large when it is close to them, the gold morsel dead center when it
-is hunting it, the rocks and corals and sand as it swims past.
-
-It sees through the **Vision Rune** (NCO_VISION_RUNE_VR001, #11 in the 21
-immutables). The rune is a mathematical formula — a finite identity drawn as
-a symbol, token `VR1|ORI=N|CENTER=1|COGS=1011001|CHORDS=03,26|EYE=56|CHK=PASS`.
-This is the picture bound to it — the picture that describes how we gave
-the fish vision:
-
-![The Vision Rune, IMG-VISION-001](assets/IMG-VISION-001.png)
-
-The fish's view is put through that same formula: the view's features
-(heading, center, the 7 sectors, the sector pairs, where it is looking)
-form a canonical token for the view, and the image the fish sees is hashed
-(SHA-256) and bound to that token — so the image is exactly what the fish
-saw, hash-checked, not a random picture. See `VISION-RUNE.md` and
-`vision_rune_spec.json` (the formula and the picture are stored in the repo;
-the whole 6 MB NCO package is not copied here).
-
-The HUD shows a vision line under the memory line: what the fish is looking
-at, how far away it is, and the rune's 7 cogs for this view — for example
-`sees morsel 0.8m | cogs 0011110`.
-
-To render what the fish sees at a time:
-
-```sh
-python3 live_clownfish.py vision 12.0 eye.png --seed 1
-```
-
-That saves the eye view to `eye.png` and the rune record next to it as
-`eye.json` (token, image hash, decode check).
-
-## v1.1.0 — the fish remembers
-
-The fish has a memory now. Every time it eats, rests somewhere, or changes
-what it is doing, that is a memory, and it is saved in `fish-life.jsonl` next
-to the program. One record per line, about 60 bytes each, kept forever —
-nothing is ever deleted. A fish running all day and night makes about 323 MB
-of memories a year.
-
-It does not just store them. It uses them:
-
-- When it goes looking for food, it checks the spots where food appeared
-  before first, instead of wandering at random.
-- It has a favourite rest spot — the place it has rested at most — and it goes
-  back there to rest.
-
-And it lives on. When you close it and open it tomorrow, it is the same fish,
-just older, with yesterday still in it. The top of the screen shows what it
-remembers: how many memories it has, how old it is in total, and where its
-favourite rest spot is.
-
-On a first run there are no memories yet, so it behaves exactly as v1.0.0
-did. The memory grows from there.
-
-No talking, no full AI brain, no other fish. It is still the little rule
-brain, just with a memory that never gets wiped. The brain that learns and
-talks comes later.
 
 ## Check that it is really free
 
@@ -395,21 +267,12 @@ top of it.
 
 Thank you to sapozhkov for making the original and sharing the code.
 
-## Status
+## Versions
 
-v1.3.4 — depth, and a toggle for the blur (far things a little darker and
-softer; `--depth-blur 0` turns the blur off, `0.5` is half, `1.0` is the
-default full blur; memory rate unchanged).
-v1.3.3 — back to v1.3.0, exactly (v1.3.1 and v1.3.2 did not match it and are
-superseded; its GIFs were v1.3.0's own files, restored byte for byte — the
-GIFs on this page are now v1.3.4's re-renders, showing the depth).
-v1.3.2 — the fins are v1.3.0's again (SUPERSEDED in v1.3.3 — its GIFs were
-re-rendered with different settings, not v1.3.0's files).
-v1.3.1 — the fins are ASCII now (REVERTED in v1.3.2 — the thin lines were
-right; the issue was the pigment, the colour).
-v1.3.0 — the fish chooses (full choice-based autonomy, nothing forced:
-memory + vision drive its choices, every choice recorded as a memory).
-v1.2.0 — the fish sees (first-person eye view + the Vision Rune).
-v1.1.0 — the fish remembers (memory + a life that carries over).
-v1.0.0 — the working original live fish. The video version (the fixed
-22-second loop as a Mac background) is separate.
+- v1.3.4 — depth, and a toggle for the blur. Memory: about 30,100 records a day at 24/7, about 660 MB a year, a 1 TB drive lasts about 1,400 years.
+- v1.3.0 — the fish chooses. Memory: about 30,100 records a day at 24/7, about 660 MB a year, a 1 TB drive lasts about 1,400 years.
+- v1.2.0 — the fish sees. Memory: about 15,120 records a day at 24/7, about 323 MB a year, a 1 TB drive lasts about 2,900 years. Vision stores nothing.
+- v1.1.0 — the fish remembers. Memory: about 15,120 records a day at 24/7, about 323 MB a year, a 1 TB drive lasts about 2,900 years.
+- v1.0.0 — the working original. Memory: none, it starts fresh every run.
+
+See `CHANGELOG.md` for the full history.
