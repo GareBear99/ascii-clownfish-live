@@ -30,7 +30,7 @@ RAMP = "$QB%8&0#@oauenjzt[]{}<>rcvx+=1il!;:,"       # heaviest letters first
 
 FISH, FIN, WEED, BACK = 1, 2, 3, 4                   # who owns a cell
 # Set an effect to False to see how it contributes to the scene.
-FX = dict(touch=True, plankton=True, shafts=True, glint=True, orbit=True, prey=True)
+FX = dict(touch=True, plankton=True, shafts=True, glint=True, orbit=True, prey=True, depth=True)
 
 
 def glyph_id(ch):
@@ -38,6 +38,38 @@ def glyph_id(ch):
 
 
 RAMP_G = np.array([glyph_id(c) for c in RAMP])
+
+
+# ---- depth: far things go a little darker and softer -------------------------
+# The camera looks into the room, so things far from it sit in deeper water:
+# they lose a little light and their edges soften. Near things (the fish, the
+# anemone) stay sharp and bright. The effect is graded by depth (z): nothing
+# closer than DEPTH_NEAR changes at all, and the farthest things lose
+# DEPTH_DARK of their light and step down to softer letters.
+DEPTH_NEAR, DEPTH_FAR, DEPTH_DARK = 1.0, 3.5, 0.30
+# DEPTH_BLUR scales how far the softening reaches: 1.0 is the full blur
+# (far cells soften past z=2.25), 0.0 turns the blur off (far cells stay
+# sharp — only the darkness still applies), 0.5 softens only the farthest
+# band. It is set from the command line (--depth-blur); the default 1.0
+# is the look as released.
+DEPTH_BLUR = 1.0
+
+
+def _soft_glyph_table():
+    # every letter maps to itself, except the ones far things are drawn with:
+    # a heavy letter steps down to a lighter one, a sharp line breaks into
+    # dots. The fish is near, so its letters never change.
+    table = np.arange(96)
+    for a, b in [("|", ":"), ("-", "."), ("/", "."), ("\\", "."), ("_", "."),
+                 ("(", ":"), (")", ":"), ("*", "."), ("~", "."), (";", ".")]:
+        table[glyph_id(a)] = glyph_id(b)
+    # the ramp is heaviest first: a rock steps three letters lighter
+    for i, ch in enumerate(RAMP):
+        table[glyph_id(ch)] = glyph_id(RAMP[min(i + 3, len(RAMP) - 1)])
+    return table
+
+
+SOFT_G = _soft_glyph_table()
 
 
 def ease(x):
@@ -479,7 +511,7 @@ class Anemone:
 BEAMS = np.array([-2.6, -1.35, -0.2, 0.95, 2.1, 3.2])
 
 
-def shafts(chars, ink, t, scale, cam_x, mid_y):
+def shafts(chars, ink, t, scale, cam_x, mid_y, dmap=None):
     rows = chars.shape[0]
     cx, cy = (np.arange(COLS) + 0.5) * CW, (np.arange(rows) + 0.5) * CH
     lit = np.zeros((rows, COLS))
@@ -495,9 +527,11 @@ def shafts(chars, ink, t, scale, cam_x, mid_y):
     dust = (chars == 0) & (lit > 0.30) & ((rr * 2 + cc) % 5 == 0)
     chars[dust] = glyph_id("/")
     ink[dust] = rgb(46, 84, 108) * lit[dust, None]
+    if dmap is not None:
+        dmap[dust] = 4.0                                        # the dust hangs in deep water
 
 
-def draw_motes(chars, ink, zbuf, reef, t, project):
+def draw_motes(chars, ink, zbuf, reef, t, project, dmap=None):
     # plankton: a dim speck that becomes a + and then a * as it lights up
     pts = MOTES + reef.off + 0.03 * np.sin(W2 * t + MOTES[:, ::-1] * 9.0)
     age = (reef.now - reef.born) / WAKE_LIFE
@@ -515,15 +549,19 @@ def draw_motes(chars, ink, zbuf, reef, t, project):
     chars[r, c] = np.select([lit > 0.55, lit > 0.18], [glyph_id("*"), glyph_id("+")], glyph_id("."))
     ink[r, c] = MOTE_INK * (0.16 + 0.84 * lit[:, None]) + 0.5 * np.clip(lit[:, None] - 0.5, 0, 1)   # the hottest go white
     ink[r, c] = np.clip(ink[r, c], 0, 1)
+    if dmap is not None:
+        dmap[r, c] = pts[ok, 2][order]
     for dc in (-1, 1):                                               # the brightest throw a short ray to each side
         hot = (lit > 0.6) & (c + dc >= 0) & (c + dc < COLS)
         free = hot.copy()
         free[hot] = chars[r[hot], c[hot] + dc] == 0
         chars[r[free], c[free] + dc] = glyph_id("-")
         ink[r[free], c[free] + dc] = MOTE_INK * 0.5 * lit[free, None]
+        if dmap is not None:
+            dmap[r[free], c[free] + dc] = pts[ok, 2][order][free]
 
 
-def draw_prey(chars, ink, zbuf, t, project):
+def draw_prey(chars, ink, zbuf, t, project, dmap=None):
     # LIVE: the morsel, if one is in the water right now; and the crumbs where
     # one was just eaten. The morsel lives in SIM, not in a precomputed track.
     rows = chars.shape[0]
@@ -533,6 +571,8 @@ def draw_prey(chars, ink, zbuf, t, project):
         c, r = int(sx[0] // CW), int(sy[0] // CH)
         if 0 <= c < COLS and 0 <= r < rows and zbuf[r, c] > v[2] - 0.05:
             chars[r, c], ink[r, c] = glyph_id(glyph), np.clip(PREY_INK * tone, 0, 1)
+            if dmap is not None:
+                dmap[r, c] = v[2]
         return c, r
 
     m = SIM.morsel
@@ -547,6 +587,8 @@ def draw_prey(chars, ink, zbuf, t, project):
             shine = dim * tone * (1 + glint) if (dc, dr, glyph, dim) in body else dim * glint
             if 0 <= c + dc < COLS and 0 <= r + dr < rows and zbuf[r + dr, c + dc] > m["pos"][2] - 0.05:
                 chars[r + dr, c + dc], ink[r + dr, c + dc] = glyph_id(glyph), np.clip(PREY_INK * shine + 0.5 * glint, 0, 1)
+                if dmap is not None:
+                    dmap[r + dr, c + dc] = m["pos"][2]
     if SIM.morsel_eaten is not None:
         since = t - SIM.morsel_eaten["t"]
         if 0 <= since < 0.7:
@@ -555,7 +597,7 @@ def draw_prey(chars, ink, zbuf, t, project):
                 put(SIM.morsel_eaten["pos"] + way * 0.16 * since ** 0.6, ".", 0.9 * (1 - since / 0.7))
 
 
-def draw_arms(chars, ink, zbuf, arms, project):
+def draw_arms(chars, ink, zbuf, arms, project, dmap=None):
     # every arm is a soft tube: a bright broken rim, a quiet fill that is lighter on the lit side, a pale tip
     line, thick, depth, glow = arms
     rows = chars.shape[0]
@@ -599,6 +641,8 @@ def draw_arms(chars, ink, zbuf, arms, project):
         col = np.clip(col + GLOW_INK * shine[..., None] * np.where(rim, 0.62, 0.34)[..., None], 0, 1)
         view = (slice(r0, r1), slice(c0, c1))
         chars[view][hit], ink[view][hit], zbuf[view][hit] = g[hit], col[hit], z[hit]
+        if dmap is not None:
+            dmap[view][hit] = z[hit]
 
 
 # ---- water and the bottom ----------------------------------------------------------
@@ -606,20 +650,24 @@ _w = np.random.default_rng(5)
 DOT, MOTE = _w.random((150, 3)), _w.random((46, 4))
 
 
-def water(t, chars, ink, rows, deep=1.0, slide=(0.0, 0.0)):
+def water(t, chars, ink, rows, deep=1.0, slide=(0.0, 0.0), dmap=None):
     # far specks slide a third as fast as the camera moves, near motes half as fast
     r = ((DOT[:, 1] * rows + 0.18 * t * (0.5 + DOT[:, 2]) + slide[1] * 0.3) % rows).astype(int)
     c = ((DOT[:, 0] * COLS + 0.25 * np.sin(0.4 * t + DOT[:, 2] * 9) - slide[0] * 0.3) % COLS).astype(int)
     chars[r, c] = glyph_id(".")
     ink[r, c] = rgb(64, 84, 112) * (0.5 + 0.5 * DOT[:, 2:3]) * deep
+    if dmap is not None:
+        dmap[r, c] = 4.0                                        # the far specks hang in deep water
     r = ((MOTE[:, 1] * rows - 0.3 * t * (0.4 + MOTE[:, 2]) + slide[1] * 0.55) % rows).astype(int)
     c = ((MOTE[:, 0] * COLS + 0.8 * np.sin(0.5 * t + MOTE[:, 3] * 20) - slide[0] * 0.55) % COLS).astype(int)
     tw = np.sin(t * (1.0 + 2.0 * MOTE[:, 2]) + MOTE[:, 3] * 40)
     chars[r, c] = np.where(tw > 0.7, glyph_id("*"), glyph_id("+"))
     ink[r, c] = rgb(70, 118, 160) * (0.5 + 0.5 * np.clip(tw + 0.4, 0, 1))[:, None] * deep
+    if dmap is not None:
+        dmap[r, c] = 1.0                                        # the near motes drift close by
 
 
-def stroke(chars, ink, own, pts, col, rows, glyph=None):
+def stroke(chars, ink, own, pts, col, rows, glyph=None, z=0.0, dmap=None):
     # a polyline given in pixels, drawn with the slash that fits each piece
     pts = np.asarray(pts, float)
     for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:]):
@@ -630,6 +678,8 @@ def stroke(chars, ink, own, pts, col, rows, glyph=None):
         chars[r[ok], c[ok]] = line_glyph(x1 - x0, y1 - y0) if glyph is None else glyph_id(glyph)
         ink[r[ok], c[ok]] = col
         own[r[ok], c[ok]] = BACK
+        if dmap is not None:
+            dmap[r[ok], c[ok]] = z
 
 
 _corals = {}
@@ -659,17 +709,19 @@ def coral_shape(seed):
     return _corals[seed]
 
 
-def coral(chars, ink, own, rows, x, y, size, col, seed, t=0.0, bend=0.0):
+def coral(chars, ink, own, rows, x, y, size, col, seed, t=0.0, bend=0.0, z=0.0, dmap=None):
     # draw the grown coral at a place on the screen; it leans a little with the surge, more towards the top
     twigs, buds = coral_shape(seed)
     lean = lambda h: bend * 0.06 * np.sin(W1 * t + 0.7 * seed) * np.clip(h, 0, None) ** 1.5
     for x0, y0, x1, y1, level in twigs:
         stroke(chars, ink, own, [(x + size * (x0 + lean(y0)), y - size * y0), (x + size * (x1 + lean(y1)), y - size * y1)],
-               col * (0.55 + 0.1 * (5 - level)), rows)
+               col * (0.55 + 0.1 * (5 - level)), rows, z=z, dmap=dmap)
     for bx, by, round_ in buds:
         c, r = int((x + size * (bx + lean(by))) // CW), int((y - size * by) // CH)
         if 0 <= c < COLS and 0 <= r < rows:
             chars[r, c], ink[r, c], own[r, c] = glyph_id("o" if round_ else "*"), np.minimum(col * 1.5, 1), BACK
+            if dmap is not None:
+                dmap[r, c] = z
 
 
 # [relief] the bottom the fish swims around: sand, rocks, corals. All of it stays put; the camera moves.
@@ -686,7 +738,7 @@ def hash01(a, b):
     return np.modf(np.abs(np.sin(a * 127.1 + b * 311.7) * 43758.5453))[0]
 
 
-def sand(chars, ink, rows, project, cam_x, t=0.0):
+def sand(chars, ink, rows, project, cam_x, t=0.0, dmap=None):
     ix, iz = np.meshgrid(np.arange(-34, 35) + int(cam_x / 0.13), np.arange(-12, 42), indexing="ij")
     ix, iz = ix.ravel(), iz.ravel()
     h = hash01(ix, iz)
@@ -704,6 +756,8 @@ def sand(chars, ink, rows, project, cam_x, t=0.0):
         fade = fade * (1 + 1.1 * np.clip(net, 0, 1) ** 2)
     chars[r[ok], c[ok]] = np.where(ripple[keep], glyph_id("~"), glyph_id("."))[ok]
     ink[r[ok], c[ok]] = (rgb(168, 140, 98) * np.where(ripple[keep], 0.56, 0.36)[:, None] * fade[:, None])[ok]
+    if dmap is not None:
+        dmap[r[ok], c[ok]] = pts[ok, 2]
 
 
 def rocks():
@@ -776,6 +830,7 @@ def grid(t, rows):
     chars = np.zeros((rows, COLS), int)
     ink = np.zeros((rows, COLS, 3))
     owner = np.zeros((rows, COLS), int)
+    dmap = np.full((rows, COLS), 99.0)      # how deep the water is at each cell: 99 means open water, nothing there
     # [camera] it keeps the fish near the middle, a moment late, leaves room ahead of the nose,
     # and leans in when the fish slows down
     cam_x = cam_y = lead = swing = tilt = 0.0
@@ -803,13 +858,13 @@ def grid(t, rows):
         shrink = scale * CAM_D / (CAM_D + v[:, 2])
         return W / 2 + shrink * (v[:, 0] - centre[0]), mid_y - shrink * (v[:, 1] - centre[1]), shrink
 
-    water(t, chars, ink, rows, slide=(cam_x * scale / CW, cam_y * scale / CH))
+    water(t, chars, ink, rows, slide=(cam_x * scale / CW, cam_y * scale / CH), dmap=dmap)
     parts = fish(t)
-    sand(chars, ink, rows, lambda v: project(view(v)), cam_x, t)
+    sand(chars, ink, rows, lambda v: project(view(v)), cam_x, t, dmap=dmap)
     for x, y, z, size, tone, seed in CORALS:
         bx, by, shrink = project(view(np.array([[x, y, z]])))
         if -300 < bx[0] < W + 300:
-            coral(chars, ink, owner, rows, bx[0], by[0], size * shrink[0], tone * np.clip(0.75 - 0.12 * z, 0.3, 0.7), seed, t, bend=1.0)
+            coral(chars, ink, owner, rows, bx[0], by[0], size * shrink[0], tone * np.clip(0.75 - 0.12 * z, 0.3, 0.7), seed, t, bend=1.0, z=z, dmap=dmap)
     parts = [np.concatenate([a, b]) for a, b in zip(parts, ROCK_POINTS)]
     p, q, col, lum, kind, ray = parts
     p, q = view(p), view(q)
@@ -824,6 +879,7 @@ def grid(t, rows):
     c, r, g, col, kind, depth = c[ok][order], r[ok][order], g[ok][order], col[ok][order], kind[ok][order], p[ok, 2][order]
     zbuf = np.full((rows, COLS), 99.0)
     chars[r, c], ink[r, c], owner[r, c], zbuf[r, c] = g, col, kind, depth
+    dmap[r, c] = depth
 
     # outline pass: where the fish's flank meets water, draw the edge in its own tone
     solid = np.pad(owner == FISH, 1)
@@ -843,13 +899,24 @@ def grid(t, rows):
     chars[m] = edge[m]
     ink[m] = ink[m] * 0.78 + 0.1
     arms = SIM.anemone.arms()
-    draw_arms(chars, ink, zbuf, (view(arms[0]),) + arms[1:], project)
+    draw_arms(chars, ink, zbuf, (view(arms[0]),) + arms[1:], project, dmap=dmap)
     if FX["plankton"]:
-        draw_motes(chars, ink, zbuf, SIM.anemone, t, lambda v: project(view(v)))
+        draw_motes(chars, ink, zbuf, SIM.anemone, t, lambda v: project(view(v)), dmap=dmap)
     if FX["shafts"]:
-        shafts(chars, ink, t, scale, cam_x + lead + 1.6 * swing, mid_y)
+        shafts(chars, ink, t, scale, cam_x + lead + 1.6 * swing, mid_y, dmap=dmap)
     if FX["prey"]:
-        draw_prey(chars, ink, zbuf, t, lambda v: project(view(v)))
+        draw_prey(chars, ink, zbuf, t, lambda v: project(view(v)), dmap=dmap)
+    # [depth] far things sit in deeper water: they lose a little light and
+    # their letters soften. Near things (the fish, the anemone) are untouched.
+    # The blur is scaled by DEPTH_BLUR (the --depth-blur command line toggle):
+    # at 1.0 the far cells soften past z=2.25, at 0.0 nothing softens at all
+    # (the darkness still applies), in between only the farthest band softens.
+    if FX["depth"]:
+        soft = np.clip((dmap - DEPTH_NEAR) / (DEPTH_FAR - DEPTH_NEAR), 0.0, 1.0)
+        live = chars > 0
+        ink[live] *= (1.0 - DEPTH_DARK * soft[live])[:, None]
+        far = live & (soft > 1.0 - 0.5 * DEPTH_BLUR)
+        chars[far] = SOFT_G[chars[far]]
     # the memory, as a line at the top: how many memories, how old the fish is,
     # and where its favourite rest spot is. It is part of the grid, so it shows
     # in the terminal and in the rendered frames.
@@ -1806,6 +1873,19 @@ def verify(seconds=70, seed=None, outdir="verify", life_path=None):
     return report
 
 
+def _depth_options(p):
+    # the depth effect's knobs, on the command line: the shadow blur (how
+    # much far things soften) and the darkness (how much light they lose).
+    # Both default to the released look; the blur is the toggle Gary asked
+    # for, the darkness rides along for free on the same pattern.
+    p.add_argument("--depth-blur", type=float, default=None,
+                   help="Shadow blur strength 0.0-1.0 (default 1.0, full blur; 0 turns the blur off, far things stay sharp)")
+    p.add_argument("--no-depth-blur", action="store_true",
+                   help="Shorthand for --depth-blur 0: far things stay sharp")
+    p.add_argument("--depth-dark", type=float, default=None,
+                   help="Depth darkness 0.0-1.0 (default 0.30; 0 turns the darkening off)")
+
+
 def main():
     parser = argparse.ArgumentParser(description="The ASCII clownfish, live: a free fish in a live room.")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1814,16 +1894,19 @@ def main():
     live.add_argument("--hours", type=float, default=24.0, help="How long to run (default 24h; Ctrl+C stops it)")
     live.add_argument("--life", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), LIFE_FILENAME),
                       help="Where the fish's life is kept (default: fish-life.jsonl next to this file)")
+    _depth_options(live)
     png = sub.add_parser("png", help="Render one frame after running the live sim to a time")
     png.add_argument("time", type=float, help="Sim seconds to run before rendering")
     png.add_argument("output")
     png.add_argument("--seed", type=int, default=None)
     png.add_argument("--no-code", action="store_true", help="Hide the code panel")
+    _depth_options(png)
     ver = sub.add_parser("verify", help="Headless check that the fish moves freely")
     ver.add_argument("--seconds", type=float, default=70)
     ver.add_argument("--seed", type=int, default=None)
     ver.add_argument("--out", default="verify")
     ver.add_argument("--life", default=None, help="Life file to use (default: none, the memory lives only in memory)")
+    _depth_options(ver)
     vis = sub.add_parser("vision", help="Render what the fish sees from its own eyes at a time")
     vis.add_argument("time", type=float, help="Sim seconds to run before rendering the eye view")
     vis.add_argument("output", help="PNG file for the eye view (a .json rune record is saved next to it)")
@@ -1831,6 +1914,21 @@ def main():
     vis.add_argument("--width", type=int, default=480)
     vis.add_argument("--height", type=int, default=360)
     args = parser.parse_args()
+    # the depth knobs from the command line (the vision subcommand has no
+    # depth options, so getattr with a default keeps it working unchanged).
+    global DEPTH_BLUR, DEPTH_DARK
+    blur = getattr(args, "depth_blur", None)
+    if getattr(args, "no_depth_blur", False):
+        blur = 0.0
+    if blur is not None:
+        if not 0.0 <= blur <= 1.0:
+            parser.error("--depth-blur must be between 0.0 and 1.0")
+        DEPTH_BLUR = blur
+    dark = getattr(args, "depth_dark", None)
+    if dark is not None:
+        if not 0.0 <= dark <= 1.0:
+            parser.error("--depth-dark must be between 0.0 and 1.0")
+        DEPTH_DARK = dark
     global SIM
     if args.cmd == "live":
         SIM = LiveSim(seed=args.seed, life_path=args.life)

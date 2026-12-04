@@ -103,15 +103,46 @@ the room.
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
 
+## v1.3.4 — depth, and a toggle for the blur
+
+Things far away sit in deeper water now: they lose a little light and their
+letters soften, while the fish and the anemone stay sharp and bright. The
+far red coral is the clearest example — darker pink, soft dots instead of
+sharp branches — and the fish is untouched. Nothing closer than a little
+way out changes at all; the farthest things lose about 30% of their light.
+
+The shadow blur is changeable from the command line. It only changes how
+much far things soften; the darkness stays as it is unless you change that
+too:
+
+```sh
+sh run-live.sh --depth-blur 0
+```
+
+Turns the blur off: far things stay sharp (they still go darker with
+depth). `--no-depth-blur` means the same thing. `--depth-blur 0.5` is half
+the blur — only the farthest things soften. `1.0` is the full blur, the
+default, what you see when you run it with no toggle. The darkness has its
+own toggle the same way: `--depth-dark 0` turns the darkening off,
+`--depth-dark 0.15` halves it. Both toggles also work on single frames.
+See `README-LIVE.md` for the full note.
+
+The main GIF and the choice GIF on this page were re-rendered from the new
+code, so they show the depth. The eye GIF is unchanged — it is a
+first-person view from the fish's own eyes, and the depth is a property of
+the main view. Nothing else changed: the fish still swims free, remembers,
+sees, and chooses, exactly as in v1.3.3.
+
 ## v1.3.3 — back to v1.3.0, exactly
 
 Gary asked to go back to v1.3.0, deliberately. So this release IS v1.3.0 —
 the same files, byte for byte. v1.3.1 and v1.3.2 tried to fix the fins and
 did not match it, so they are superseded. The main GIF and the choice GIF
-on this page are v1.3.0's own GIFs, restored exactly as they were — not
-re-rendered, not tweaked. The fish you see here is the 1.3: thin-line fins
-in the right orange, the purple tone and glow, choosing to ignore a morsel
-and keep swimming.
+in this release were v1.3.0's own GIFs, restored exactly as they were — not
+re-rendered, not tweaked. (The GIFs on the front page are now v1.3.4's
+re-renders, showing the depth.) The fish you see here is the 1.3: thin-line
+fins in the right orange, the purple tone and glow, choosing to ignore a
+morsel and keep swimming.
 
 The one thing kept from the later versions is the em-dash crash fix: the
 vision fallback line is a plain hyphen, not the em dash the glyph atlas
@@ -366,9 +397,12 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Status
 
+v1.3.4 — depth, and a toggle for the blur (far things a little darker and
+softer; `--depth-blur 0` turns the blur off, `0.5` is half, `1.0` is the
+default full blur; memory rate unchanged).
 v1.3.3 — back to v1.3.0, exactly (v1.3.1 and v1.3.2 did not match it and are
-superseded; the GIFs on this page are v1.3.0's own GIFs, restored byte for
-byte).
+superseded; its GIFs were v1.3.0's own files, restored byte for byte — the
+GIFs on this page are now v1.3.4's re-renders, showing the depth).
 v1.3.2 — the fins are v1.3.0's again (SUPERSEDED in v1.3.3 — its GIFs were
 re-rendered with different settings, not v1.3.0's files).
 v1.3.1 — the fins are ASCII now (REVERTED in v1.3.2 — the thin lines were

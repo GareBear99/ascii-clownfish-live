@@ -3,6 +3,38 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.3.4 — depth, and a toggle for the blur
+
+Things far away sit in deeper water now: they lose a little light and their
+letters soften, while the fish and the anemone stay sharp and bright. The
+far red coral is the clearest example — darker pink, soft dots instead of
+sharp branches — and the fish is untouched. Nothing closer than a little
+way out changes at all; the farthest things lose about 30% of their light.
+The main GIF and the choice GIF on the front page were re-rendered from the
+new code, so they show the depth.
+
+The shadow blur is changeable from the command line:
+
+```sh
+sh run-live.sh --depth-blur 0
+```
+
+Turns the blur off: far things stay sharp (they still go darker with
+depth). `--no-depth-blur` means the same thing. `--depth-blur 0.5` is half
+the blur — only the farthest things soften. `1.0` is the full blur, the
+default, what you see when you run it with no toggle. The darkness has its
+own toggle the same way: `--depth-dark 0` turns the darkening off,
+`--depth-dark 0.15` halves it. Both toggles also work on single frames
+(`python3 live_clownfish.py png 8.0 frame.png --seed 1 --depth-blur 0`).
+
+Memory — UNCHANGED. The depth effect is rendering only: it does not add,
+remove, or change any memory. The rate stays at the v1.3.0 level: about
+30,100 records a day at 24/7, about 660 MB a year at 24/7, a 1 TB drive
+lasts about 1,400 years at 24/7.
+
+Nothing else changed: the fish still swims free, remembers, sees, and
+chooses, exactly as in v1.3.3.
+
 ## v1.3.3 — back to v1.3.0, exactly
 
 Gary asked to go back to v1.3.0, deliberately. So this release IS v1.3.0 —

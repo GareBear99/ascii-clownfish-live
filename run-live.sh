@@ -10,4 +10,6 @@ if ! python3 -c "import numpy, PIL" 2>/dev/null; then
 fi
 
 # No seed: every run is a different swim. Add --seed 1 to repeat a swim.
-exec python3 live_clownfish.py live
+# Any arguments are passed through: sh run-live.sh --depth-blur 0 turns
+# the shadow blur off, sh run-live.sh --depth-blur 0.5 halves it.
+exec python3 live_clownfish.py live "$@"

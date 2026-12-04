@@ -82,6 +82,35 @@ times it hunted vs ignored, rested vs passed by) plus the memory round-trip
 (save then restart — memories, age, favourite rest and choice stats carry
 over).
 
+## The depth (v1.3.4)
+
+Things far away sit in deeper water: they lose a little light and their
+letters soften, while the fish and the anemone stay sharp and bright. The
+far red coral is the clearest example — darker pink, soft dots instead of
+sharp branches — and the fish is untouched.
+
+The shadow blur is changeable from the command line. It only changes how
+much far things soften; the darkness stays as it is unless you change that
+too.
+
+```sh
+sh run-live.sh --depth-blur 0
+```
+
+Turns the blur off: far things stay sharp (they still go darker with
+depth). `--no-depth-blur` means the same thing.
+
+```sh
+sh run-live.sh --depth-blur 0.5
+```
+
+Half the blur: only the farthest things soften. `1.0` is the full blur
+(the default — what you see when you run it with no toggle), and anything
+between 0.0 and 1.0 scales it. The darkness has its own toggle the same
+way: `--depth-dark 0` turns the darkening off (far things stay bright),
+`--depth-dark 0.15` halves it. Both toggles also work on single frames
+(`python3 live_clownfish.py png 8.0 frame.png --seed 1 --depth-blur 0`).
+
 ## The fins (v1.3.3 — back to v1.3.0, exactly)
 
 Gary asked to go back to v1.3.0, deliberately. v1.3.1 changed the fins'
