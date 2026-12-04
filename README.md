@@ -86,8 +86,12 @@ room.
 ![The minnow school, darting together](live-clownfish-minnows.gif)
 
 They school together, five to ten of them, turning and staying together.
-They swim fast and dart — quick turns, bursts and glides. They eat small
-food, plankton and small morsels, the same as the clownfish. They are
+They swim fast and dart — quick turns, bursts and glides. They feed
+together: when a fish food piece appears, every minnow must ping a nibble
+on it, and only when the whole school has pinged is the whole piece
+devoured — nobody finishes it alone. A minnow that has not nibbled the
+piece eats plankton instead, grazing the glow dots, so nobody goes
+hungry; a fed minnow leaves the plankton alone. They are
 skittish: they dart from threats and hide in the coral. They remember food
 spots and safe spots, and they choose fast — school, or dart to food, or
 hide. They see with a full eye view, a hundred degrees wide, like the
@@ -113,17 +117,21 @@ stores instead of one, and the minnow memory alone would be about seven
 times bigger, about 12.6 GB a year — and 1 TB would last only about 75
 years. The school chooses constantly, fast and skittish, always deciding,
 so the bank grows faster than the clownfish's own memory — but one bank
-for seven fish is what makes seven fish affordable.
+for seven fish is what makes seven fish affordable. The feeding receipts
+(nibbles, devours, plankton spots) add a little on top of that rate, so
+the bank grows somewhat faster than the round numbers above.
 
 You can add or take minnows away from the command line:
 
 ```sh
 python3 reef.py minnows add 3
 python3 reef.py minnows remove 2
+python3 reef.py live --camera minnows
 ```
 
 The room has seven minnows and the one clownfish — just the two of them in
-there.
+there. That is the v1.4.0 minnow build: clownfish and school, plankton
+and wake, and nothing else in the room yet.
 
 ### The plankton in the water
 
@@ -134,9 +142,9 @@ hundreds of small motes, and they light up as the fish rushes by.
 
 A mote starts as a dim speck. As it lights up it becomes a `+`, and then
 a `*` at its brightest. The faster the fish goes, the brighter they
-flash — a hunt lights the water around him. They are not food. They are
-just there, glowing, part of the living water. The food is the morsel,
-the one golden bit the fish hunts.
+flash — a hunt lights the water around him. To the clownfish they are not food. To a hungry minnow that missed the
+food piece, they are the fallback meal. The food piece is the one golden
+bit in the water.
 
 The trail of dots behind him is something else: his wake. When he swims
 fast, he sheds sparks behind his tail, up to 130 a second at full speed.
@@ -324,6 +332,12 @@ open Terminal in that folder.
 sh run-live.sh
 ```
 
+Or start the whole room, clownfish and minnow school together:
+
+```sh
+sh run-reef-live.sh --camera minnows
+```
+
 The first time, it installs two things it needs (numpy and Pillow). That is
 one time only, then the fish starts.
 
@@ -375,6 +389,9 @@ morsels it ate. Two different seeds must give two different swims.
 ## Files
 
 - `live_clownfish.py` — the live simulation (fish + anemone + room + renderer)
+- `reef.py` — the minnow build: the school, its one memory bank, collective feeding, plankton fallback (clownfish + minnows only)
+- `reef-counts.json` — how many minnows (7) and clownfish (1) the reef starts with
+- `run-reef-live.sh` — launcher for the reef (installs numpy + Pillow on first run if needed)
 - `fish_vision.py` — the fish's vision: its eye view + the Vision Rune formula
 - `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
 - `assets/IMG-VISION-001.png` — the picture bound to the rune, the picture that describes how we gave the fish vision
@@ -440,6 +457,8 @@ top of it.
 Thank you to sapozhkov for making the original and sharing the code.
 
 ## Versions
+
+- v1.4.0 — the minnows. A school of seven, one shared memory bank, collective feeding (the whole school pings the food piece to devour it; whoever missed it grazes plankton), plankton and wake in the water. Memory: clownfish about 30,100 records a day, about 660 MB a year; minnow bank about 50,000 a day, about 1.8 GB a year (feeding receipts add a little); together about 2.5 GB a year, a 1 TB drive lasts about 400 years.
 
 - v1.3.4 — depth, and a toggle for the blur. Memory: about 30,100 records a day at 24/7, about 660 MB a year, a 1 TB drive lasts about 1,400 years.
 - v1.3.0 — the fish chooses. Memory: about 30,100 records a day at 24/7, about 660 MB a year, a 1 TB drive lasts about 1,400 years.

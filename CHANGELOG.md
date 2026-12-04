@@ -3,6 +3,46 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.4.0 — the minnows
+
+The clownfish is not alone now. A school of seven minnows swims with him:
+small, striped, fast and darting, schooling together, skittish, hiding in
+the coral, seeing a hundred degrees wide like he does.
+
+They remember together. The school shares one memory bank, one store, for
+the whole school as a unit: every minnow reads from it and writes to it, so
+if one minnow finds food somewhere the whole school knows it. Each minnow
+is still its own fish in the room. Nothing else is collective: the
+clownfish keeps his own individual memory, his own file.
+
+They feed together. When a fish food piece appears, every minnow must ping
+a nibble on it, and only when the whole school has pinged is the whole
+piece devoured — nobody finishes it alone. A minnow that has not nibbled
+the piece eats plankton instead, grazing the glow dots that hang in the
+water and flash as fish rush by, so nobody goes hungry. A fed minnow
+leaves the plankton alone. Devour spots and plankton spots both go in the
+bank: the school learns together. The clownfish can still snatch a piece
+first; whoever missed it falls back to plankton. When he swims fast he
+sheds a wake behind his tail, sparks that drift and fade.
+
+This is the minnow build: clownfish and school, plankton and wake, and
+nothing else in the room yet. Run it with
+`sh run-reef-live.sh --camera minnows`, and add or take minnows away with
+`python3 reef.py minnows add 3` / `python3 reef.py minnows remove 2`.
+Counts live in `reef-counts.json`.
+
+Memory: the clownfish makes about 30,100 records a day at 24/7, about
+660 MB a year, a 1 TB drive lasts about 1,400 years of his life alone. The
+minnow school's shared bank makes about 50,000 records a day, about
+1.8 GB a year — the feeding receipts (nibbles, devours, plankton spots)
+add a little on top, so the bank grows somewhat faster than that round
+rate. Together the room uses about 2.5 GB a year, and a 1 TB drive holds
+about 400 years of it. One bank for seven fish is what makes seven fish
+affordable: seven separate memories would be about 12.6 GB a year for the
+minnows alone.
+
+And down on the sand, a starfish is still coming soon.
+
 ## v1.3.4 — depth, and a toggle for the blur
 
 Things far away sit in deeper water now: they lose a little light and their
