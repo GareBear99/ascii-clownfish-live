@@ -45,8 +45,6 @@ What he cannot do yet: he does not talk, he has no full brain, no other
 fish, no voice. That comes later, once LLMBuilder 3.0 is up — then he will
 be the showcase for it.
 
-![The ASCII clownfish, swimming free](live-clownfish-choice.gif)
-
 ## Watch it swim
 
 The live fish, swimming free. This is a slice of the live simulation — every
