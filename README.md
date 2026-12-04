@@ -106,6 +106,19 @@ python3 reef.py minnows remove 2
 The room has seven minnows and the one clownfish — just the two of them in
 there.
 
+### The plankton in the water
+
+The glow dots in the water are plankton. They hang there in the room,
+hundreds of small motes, and they light up as the fish rushes by.
+
+![The plankton, flashing as the fish rushes by](live-clownfish-plankton.gif)
+
+A mote starts as a dim speck. As it lights up it becomes a `+`, and then
+a `*` at its brightest. The faster the fish goes, the brighter they
+flash — a hunt lights the water around him. They are not food. They are
+just there, glowing, part of the living water. The food is the morsel,
+the one golden bit the fish hunts.
+
 ## What the fish sees
 
 The fish sees now, out of its own eyes. This is a slice of its eye view as
@@ -331,6 +344,7 @@ morsels it ate. Two different seeds must give two different swims.
 - `live-clownfish-choice.gif` — the fish choosing: ignoring a morsel, resting at its favourite spot, then hunting (its main view)
 - `live-clownfish-eat.gif` — the fish eating, out in open water (its eat view)
 - `live-clownfish-minnows.gif` — the minnow school, darting together (the newest addition to the aquarium)
+- `live-clownfish-plankton.gif` — the plankton, flashing as the fish rushes by (the glow dots in the water)
 - `choice_check.py` — the choice distribution check (long run + memory round-trip)
 - `choice_moments.py` — find the choice moments in a long run (ignores, passes, give-ups)
 - `render_choice_gif.py` — render the choice GIF (finds a window with an ignore + a hunt)
