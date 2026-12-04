@@ -59,6 +59,40 @@ eat from a real run — he hunts, he grabs it, he swims off to rest.
 
 ![The fish eating, out in open water](live-clownfish-eat.gif)
 
+## Watch the minnows
+
+The newest addition to the aquarium: a school of minnows, swimming with the
+clownfish. Seven of them, small and striped, darting together through the
+room.
+
+![The minnow school, darting together](live-clownfish-minnows.gif)
+
+They school together, five to ten of them, turning and staying together.
+They swim fast and dart — quick turns, bursts and glides. They eat small
+food, plankton and small morsels, the same as the clownfish. They are
+skittish: they dart from threats and hide in the coral. They remember food
+spots and safe spots, and they choose fast — school, or dart to food, or
+hide. They see with a full eye view, a hundred degrees wide, like the
+clownfish. And they have depth, like the clownfish.
+
+They remember together. The school shares one memory bank, one store —
+every minnow puts what it learns into it, and every minnow reads from it.
+If one minnow finds food somewhere, the whole school knows it: a different
+minnow will swim to that spot even though it never found it itself. The
+bank remembers even when the school starts again. But each minnow is still
+its own fish in the room — its own body, its own spot, its own swim. The
+memory is shared, the fish are individuals.
+
+You can add or take minnows away from the command line:
+
+```sh
+python3 reef.py minnows add 3
+python3 reef.py minnows remove 2
+```
+
+The room has seven minnows and the one clownfish — just the two of them in
+there.
+
 ## What the fish sees
 
 The fish sees now, out of its own eyes. This is a slice of its eye view as
@@ -283,6 +317,7 @@ morsels it ate. Two different seeds must give two different swims.
 - `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
 - `live-clownfish-choice.gif` — the fish choosing: ignoring a morsel, resting at its favourite spot, then hunting (its main view)
 - `live-clownfish-eat.gif` — the fish eating, out in open water (its eat view)
+- `live-clownfish-minnows.gif` — the minnow school, darting together (the newest addition to the aquarium)
 - `choice_check.py` — the choice distribution check (long run + memory round-trip)
 - `choice_moments.py` — find the choice moments in a long run (ignores, passes, give-ups)
 - `render_choice_gif.py` — render the choice GIF (finds a window with an ignore + a hunt)
