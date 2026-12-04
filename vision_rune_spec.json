@@ -1,0 +1,42 @@
+{
+  "bound_image": "assets/IMG-VISION-001.png",
+  "bound_image_sha256": "5b703d044bd86aec688a263b07075d6f8746bff6b99de769fd4d9767a60bf94f",
+  "canonical_root": "d56d6b0dffe1f75f9379acdab415b689d43cc33d51144ac742d8a7c7746773bd",
+  "canonical_token": "VR1|ORI=N|CENTER=1|COGS=1011001|CHORDS=03,26|EYE=56|CHK=PASS",
+  "center_dot": true,
+  "chords": [
+    [
+      0,
+      3
+    ],
+    [
+      2,
+      6
+    ]
+  ],
+  "claim_boundary": "Deterministic finite-symbol recognition/retrieval. Does not establish clairvoyance or future-image access.",
+  "cogs": [
+    1,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1
+  ],
+  "decode_states": [
+    "RECONSTRUCT",
+    "HOLD",
+    "FAIL_CLOSED"
+  ],
+  "eye_sector": [
+    5,
+    6
+  ],
+  "image_id": "IMG-VISION-001",
+  "mode": "retrieval",
+  "orientation": "north-notch",
+  "rune_id": "VR-001",
+  "schema": "NCO-VISION-RUNE-V1",
+  "version": "1.0"
+}

@@ -10,6 +10,19 @@ run is different, the fish never repeats.
 
 ![Live ASCII clownfish swimming free](live-clownfish.gif)
 
+## What the fish sees
+
+The fish sees now, out of its own eyes. This is a slice of its eye view as
+it hunts — the gold morsel dead center, then the fish turning and the anemone
+arms looming large.
+
+![What the fish sees, from its own eyes](live-clownfish-eye.gif)
+
+The view is rendered from the fish's eye position, looking along its heading
+and pitch, and it is bound to the Vision Rune's formula: the view's features
+form a canonical token, and the image is hash-checked, so the image you see
+is exactly what the fish saw. See `VISION-RUNE.md`.
+
 ## Run it (Mac)
 
 1. Get it. Open Terminal and run:
@@ -62,6 +75,37 @@ the room.
 To repeat one swim, run `python3 live_clownfish.py live --seed 1` (any number
 works as the seed). Without a seed, every run is a different swim.
 
+## v1.2.0 — the fish sees
+
+The fish sees now, out of its own eyes. A first-person view from its eye
+position in the room, looking along its heading and pitch: the anemone arms
+looming large when it is close to them, the gold morsel dead center when it
+is hunting it, the rocks and corals and sand as it swims past.
+
+It sees through the **Vision Rune** (NCO_VISION_RUNE_VR001, #11 in the 21
+immutables). The rune is a mathematical formula — a finite identity drawn as
+a symbol, token `VR1|ORI=N|CENTER=1|COGS=1011001|CHORDS=03,26|EYE=56|CHK=PASS`.
+The fish's view is put through that same formula: the view's features
+(heading, center, the 7 sectors, the sector pairs, where it is looking)
+form a canonical token for the view, and the image the fish sees is hashed
+(SHA-256) and bound to that token — so the image is exactly what the fish
+saw, hash-checked, not a random picture. See `VISION-RUNE.md` and
+`vision_rune_spec.json` (the formula, stored in this repo; the whole 6 MB
+NCO package is not copied here).
+
+The HUD shows a vision line under the memory line: what the fish is looking
+at, how far away it is, and the rune's 7 cogs for this view — for example
+`sees morsel 0.8m | cogs 0011110`.
+
+To render what the fish sees at a time:
+
+```sh
+python3 live_clownfish.py vision 12.0 eye.png --seed 1
+```
+
+That saves the eye view to `eye.png` and the rune record next to it as
+`eye.json` (token, image hash, decode check).
+
 ## v1.1.0 — the fish remembers
 
 The fish has a memory now. Every time it eats, rests somewhere, or changes
@@ -105,6 +149,10 @@ morsels it ate. Two different seeds must give two different swims.
 ## Files
 
 - `live_clownfish.py` — the live simulation (fish + anemone + room + renderer)
+- `fish_vision.py` — the fish's vision: its eye view + the Vision Rune formula
+- `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
+- `VISION-RUNE.md` — how the fish sees, and the Vision Rune, in plain language
+- `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
 - `terminal_player.py` — the ANSI true-color terminal player
 - `tail_sway.py` — the original body-wave example, unchanged
 - `run-live.sh` — launcher (installs numpy + Pillow on first run if needed)
@@ -156,6 +204,7 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Status
 
+v1.2.0 — the fish sees (first-person eye view + the Vision Rune).
 v1.1.0 — the fish remembers (memory + a life that carries over).
 v1.0.0 — the working original live fish. The video version (the fixed
 22-second loop as a Mac background) is separate.

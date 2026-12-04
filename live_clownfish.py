@@ -857,6 +857,15 @@ def grid(t, rows):
     for c, ch in enumerate(mem[:COLS]):
         chars[0, c] = glyph_id(ch)
         ink[0, c] = np.array([120, 132, 150]) / 255
+    # the vision, as a line under the memory: what the fish is looking at
+    # (through its own eyes, by the Vision Rune), and the rune's 7 cogs
+    # for this view. It is part of the grid, so it shows in the terminal
+    # and in the rendered frames.
+    dist = f"{st['sees_dist']:.1f}m" if st.get("sees_dist") is not None else ""
+    see = f"sees {st.get('sees', '—')} {dist}  |  cogs {st.get('cogs', '-------')}"
+    for c, ch in enumerate(see[:COLS]):
+        chars[1, c] = glyph_id(ch)
+        ink[1, c] = np.array([110, 180, 190]) / 255
     return chars, ink
 
 
@@ -1323,7 +1332,7 @@ class Room:
             morsel["visible"] = False
 
     def export(self):
-        return {"app": "ASCII Clownfish Live", "version": "1.0.0",
+        return {"app": "ASCII Clownfish Live", "version": "1.2.0",
                 "room": {"units": self.units, "gridSize": self.grid_size,
                          "bounds": self.bounds},
                 "objects": list(self.objects.values()),
@@ -1437,7 +1446,26 @@ class LiveSim:
                 # is in total, and where its favourite rest spot is
                 "memories": self.life.count if self.life is not None else 0,
                 "age": self.life.age_now(self.time) if self.life is not None else self.time,
-                "fav_rest": fav}
+                "fav_rest": fav,
+                # the vision, for the HUD: what the fish is looking at, and
+                # the rune's finite identity for this view (the 7 cogs)
+                **self._vision(),}
+
+    def _vision(self):
+        # what the fish sees right now, through the Vision Rune's formula.
+        # Cheap (entity centers only, no image), so it runs every frame.
+        # If the vision module is missing, the fish just does not report it.
+        try:
+            import fish_vision as fv
+            feats = fv.sector_analysis(self)
+            d = feats["target_dist"]
+            return {"sees": feats["target"],
+                    "sees_dist": (round(float(d), 2) if d is not None else None),
+                    "cogs": "".join(map(str, feats["cogs"])),
+                    "vision_token": feats["token"]}
+        except Exception:
+            return {"sees": "—", "sees_dist": None, "cogs": "-------",
+                    "vision_token": ""}
 
 
 def verify(seconds=70, seed=None, outdir="verify", life_path=None):
@@ -1466,6 +1494,19 @@ def verify(seconds=70, seed=None, outdir="verify", life_path=None):
             frame(t).save(os.path.join(outdir, f"frame_{t:.0f}.png"))
             with open(os.path.join(outdir, f"room_{t:.0f}.json"), "w") as fh:
                 json.dump(SIM.room.export(), fh, indent=1)
+            # the vision: what the fish sees from its own eyes at this time,
+            # bound to the Vision Rune's identity (token + image hash)
+            try:
+                import fish_vision as fv
+                eye = fv.render_eye_view(SIM)
+                rec = fv.save_view(SIM, eye,
+                                   os.path.join(outdir, f"eye_{t:.0f}.png"),
+                                   os.path.join(outdir, f"vision_{t:.0f}.json"))
+                print(f"  eye t={t:.0f}: sees {rec['looks_at']['target']} "
+                      f"{rec['looks_at']['distance']} | {rec['token']} | "
+                      f"decode {rec['decode_check']}")
+            except Exception as e:
+                print(f"  eye t={t:.0f}: vision failed ({e})")
         if i < n_steps:
             SIM.step()
     with open(os.path.join(outdir, "positions.json"), "w") as fh:
@@ -1533,6 +1574,12 @@ def main():
     ver.add_argument("--seed", type=int, default=None)
     ver.add_argument("--out", default="verify")
     ver.add_argument("--life", default=None, help="Life file to use (default: none, the memory lives only in memory)")
+    vis = sub.add_parser("vision", help="Render what the fish sees from its own eyes at a time")
+    vis.add_argument("time", type=float, help="Sim seconds to run before rendering the eye view")
+    vis.add_argument("output", help="PNG file for the eye view (a .json rune record is saved next to it)")
+    vis.add_argument("--seed", type=int, default=None)
+    vis.add_argument("--width", type=int, default=480)
+    vis.add_argument("--height", type=int, default=360)
     args = parser.parse_args()
     global SIM
     if args.cmd == "live":
@@ -1546,6 +1593,18 @@ def main():
     elif args.cmd == "png":
         SIM = LiveSim(seed=args.seed)
         frame(args.time, code=not args.no_code).save(args.output)
+    elif args.cmd == "vision":
+        import fish_vision as fv
+        SIM = LiveSim(seed=args.seed)
+        SIM.advance_to(args.time)
+        eye = fv.render_eye_view(SIM, W=args.width, H=args.height)
+        out_json = os.path.splitext(args.output)[0] + ".json"
+        rec = fv.save_view(SIM, eye, args.output, out_json)
+        print(f"eye view at t={args.time}: sees {rec['looks_at']['target']} "
+              f"{rec['looks_at']['distance']} | {rec['token']}")
+        print(f"image {args.output} sha256 {rec['image_sha256'][:16]}... "
+              f"decode {rec['decode_check']}")
+        print(f"rune record: {out_json}")
     else:
         verify(args.seconds, seed=args.seed, outdir=args.out, life_path=args.life)
 

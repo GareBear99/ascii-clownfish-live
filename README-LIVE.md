@@ -34,9 +34,32 @@ you close it and open it tomorrow, it is the same fish, just older. The top
 of the screen shows how many memories it has, how old it is, and where its
 favourite rest spot is.
 
+## The vision (v1.2.0)
+
+The fish sees now, out of its own eyes. A first-person view from its eye
+position in the room, looking along its heading and pitch — the anemone arms
+looming large when it is close, the gold morsel dead center when it is
+hunting it. It sees through the Vision Rune (NCO_VISION_RUNE_VR001, #11 in
+the 21 immutables): the view's features form a canonical token in the rune's
+own shape, and the image is hashed (SHA-256) and bound to that token, so the
+image is exactly what the fish saw, hash-checked. See `VISION-RUNE.md` and
+`vision_rune_spec.json`. The HUD shows a vision line under the memory line:
+what the fish is looking at, how far away, and the rune's 7 cogs.
+
+```sh
+python3 live_clownfish.py vision 12.0 eye.png --seed 1
+```
+
+Renders the eye view at 12 seconds to `eye.png`, with the rune record next
+to it as `eye.json` (token, image hash, decode check).
+
 ## Files
 
 - `live_clownfish.py` — the live simulation (fish + anemone + room + renderer)
+- `fish_vision.py` — the fish's vision: its eye view + the Vision Rune formula
+- `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
+- `VISION-RUNE.md` — how the fish sees, and the Vision Rune, in plain language
+- `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
 - `terminal_player.py` — the ANSI true-color terminal player
 - `tail_sway.py` — the original body-wave example, unchanged
 - `run-live.sh` — launcher (installs numpy + Pillow on first run if needed)

@@ -43,6 +43,16 @@ checks the spots where food showed up before first, and he goes back to the
 resting spot he likes most. On the very first run he has no memories yet, so
 he swims like he always did, and the memory grows from there.
 
+## He sees now
+
+The fish sees out of his own eyes now. A line under the memory line at the
+top of the screen tells you what he is looking at — for example `sees
+morsel 0.8m | cogs 0011110` when he is hunting the little gold morsel. It
+works through the Vision Rune: his view is put through the rune's formula,
+and the picture he sees is hash-checked, so what you see is exactly what he
+saw. There is a short GIF of his eye view in the repo if you want to see it
+without running him.
+
 ## If it is choppy
 
 That is your Mac's speed, not the fish. The fish still swims at the right
@@ -60,6 +70,9 @@ not replace it — it is the fish actually swimming, live, when you run it.
 Everything is in the folder `ascii-clownfish-live` in your home folder:
 
 - `live_clownfish.py` — the live fish and the room
+- `fish_vision.py` — the fish's vision (his eye view + the Vision Rune)
+- `vision_rune_spec.json` — the Vision Rune's formula
+- `VISION-RUNE.md` — how he sees, in plain language
 - `terminal_player.py` — the thing that draws it in the Terminal
 - `run-live.sh` — the launcher you run
 - `README-LIVE.md` — the short technical notes
