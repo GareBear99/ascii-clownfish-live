@@ -131,6 +131,10 @@ clownfish alike, lighting up as they pass.
 
 ![The plankton all through the water in the whole reef](live-clownfish-reef.gif)
 
+And down on the sand, a starfish is coming soon. He starts as a cube on
+his bed, and as he feeds his arms grow out of him, until he is grown,
+moving by his own will in the least steps to what he wants.
+
 ## What the fish sees
 
 The fish sees now, out of its own eyes. This is a slice of its eye view as
