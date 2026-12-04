@@ -29,11 +29,19 @@ Mode: **retrieval**. Decode states: `RECONSTRUCT`, `HOLD`, `FAIL_CLOSED`.
 
 ## The bound image is not a random picture
 
-The rune is bound to one specific image, `IMG-VISION-001.png`, by its
-SHA-256 hash (`5b703d04...`). The rune reconstructs that exact picture and
-no other. If the hash does not match, the decode is `FAIL_CLOSED` and no
-image is claimed. The rune does not contain arbitrary unseen scene
-information — the image has to be causally bound to it.
+This is the picture bound to the rune. It is what describes how we gave
+the fish vision — the whole formula is right there in it, and that is the
+point: you can look at it and not understand it, and you can look at it and
+see that it is complete.
+
+![The Vision Rune, IMG-VISION-001 — the picture bound to the rune](assets/IMG-VISION-001.png)
+
+The rune is bound to this one specific image by its SHA-256 hash
+(`5b703d044bd86aec688a263b07075d6f8746bff6b99de769fd4d9767a60bf94f`). The
+rune reconstructs that exact picture and no other. If the hash does not
+match, the decode is `FAIL_CLOSED` and no image is claimed. The rune does
+not contain arbitrary unseen scene information — the image has to be
+causally bound to it.
 
 The full spec is in this repo: `vision_rune_spec.json`. The source is the
 NCO package `NCO_VISION_RUNE_VR001_v1_0_COMPLETE`. The whole 6 MB package

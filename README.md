@@ -85,13 +85,18 @@ is hunting it, the rocks and corals and sand as it swims past.
 It sees through the **Vision Rune** (NCO_VISION_RUNE_VR001, #11 in the 21
 immutables). The rune is a mathematical formula — a finite identity drawn as
 a symbol, token `VR1|ORI=N|CENTER=1|COGS=1011001|CHORDS=03,26|EYE=56|CHK=PASS`.
+This is the picture bound to it — the picture that describes how we gave
+the fish vision:
+
+![The Vision Rune, IMG-VISION-001](assets/IMG-VISION-001.png)
+
 The fish's view is put through that same formula: the view's features
 (heading, center, the 7 sectors, the sector pairs, where it is looking)
 form a canonical token for the view, and the image the fish sees is hashed
 (SHA-256) and bound to that token — so the image is exactly what the fish
 saw, hash-checked, not a random picture. See `VISION-RUNE.md` and
-`vision_rune_spec.json` (the formula, stored in this repo; the whole 6 MB
-NCO package is not copied here).
+`vision_rune_spec.json` (the formula and the picture are stored in the repo;
+the whole 6 MB NCO package is not copied here).
 
 The HUD shows a vision line under the memory line: what the fish is looking
 at, how far away it is, and the rune's 7 cogs for this view — for example
@@ -151,6 +156,7 @@ morsels it ate. Two different seeds must give two different swims.
 - `live_clownfish.py` — the live simulation (fish + anemone + room + renderer)
 - `fish_vision.py` — the fish's vision: its eye view + the Vision Rune formula
 - `vision_rune_spec.json` — the Vision Rune's formula/spec (NCO_VISION_RUNE_VR001)
+- `assets/IMG-VISION-001.png` — the picture bound to the rune, the picture that describes how we gave the fish vision
 - `VISION-RUNE.md` — how the fish sees, and the Vision Rune, in plain language
 - `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
 - `terminal_player.py` — the ANSI true-color terminal player
