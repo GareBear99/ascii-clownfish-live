@@ -111,13 +111,20 @@ there.
 The glow dots in the water are plankton. They hang there in the room,
 hundreds of small motes, and they light up as the fish rushes by.
 
-![The plankton, flashing as the fish rushes by](live-clownfish-plankton.gif)
+![The plankton flashing and the wake trailing behind the fish](live-clownfish-plankton.gif)
 
 A mote starts as a dim speck. As it lights up it becomes a `+`, and then
 a `*` at its brightest. The faster the fish goes, the brighter they
 flash — a hunt lights the water around him. They are not food. They are
 just there, glowing, part of the living water. The food is the morsel,
 the one golden bit the fish hunts.
+
+The trail of dots behind him is something else: his wake. When he swims
+fast, he sheds sparks behind his tail, up to 130 a second at full speed.
+They stay where they were born, drift up slowly, and fade over about two
+and a half seconds. They are drawn as the same little dots as the
+plankton, so they look alike. But the plankton hangs in the water and
+flashes as he passes; the trail is sparks off his own tail.
 
 ## What the fish sees
 
