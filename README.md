@@ -12,10 +12,10 @@ run is different, the fish never repeats.
 
 ## Watch it eat
 
-The fish hunting down a morsel and eating it, right by the coral. A real
+The fish hunting down a morsel and eating it, out in open water. A real
 eat from a real run — he hunts, he grabs it, he swims off to rest.
 
-![The fish eating, right by the coral](live-clownfish-eat.gif)
+![The fish eating, out in open water](live-clownfish-eat.gif)
 
 ## What the fish sees
 
@@ -240,7 +240,7 @@ morsels it ate. Two different seeds must give two different swims.
 - `live-clownfish.gif` — the live fish swimming free (its main view)
 - `live-clownfish-eye.gif` — what the fish sees as it hunts (its eye view)
 - `live-clownfish-choice.gif` — the fish choosing: ignoring a morsel, resting at its favourite spot, then hunting (its main view)
-- `live-clownfish-eat.gif` — the fish eating, right by the coral (its eat view)
+- `live-clownfish-eat.gif` — the fish eating, out in open water (its eat view)
 - `choice_check.py` — the choice distribution check (long run + memory round-trip)
 - `choice_moments.py` — find the choice moments in a long run (ignores, passes, give-ups)
 - `render_choice_gif.py` — render the choice GIF (finds a window with an ignore + a hunt)
