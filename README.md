@@ -522,6 +522,10 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Versions
 
+- v1.6.0 — featherweight. One native C binary, no Electron, no
+  sidecar: 183 KB, 60 fps on an Intel Mac mini at about 5–8% CPU and
+  35 MB RAM. Code panel off by default. The web version opens
+  fullscreened on GitHub Pages. See `reef-code/native-shell/`.
 - v1.5.0 — The Reef Code. The minnow build gets its glass window: a clean
   app window (no browser), complete black glass by default with a bright
   glass theme option, phone-sized windowed and true fullscreen, zoom

@@ -13,8 +13,9 @@ devour a food piece only when the whole school has pinged a nibble on it,
 and graze plankton when they missed the piece. Memory lives in your
 browser's local storage, so they pick up where they left off.
 
+Opens fullscreened, filling the tab, code panel off by default.
 Controls: cameras (clownfish / minnows / full, keys `1` `2` `3`), zoom
-40–300% (`+` `-` `0`), code panel (`c`), pause (space), minnow count,
+40–300% (`+` `-` `0`), code panel (`c`, off by default), pause (space), minnow count,
 black / bright glass (`t`), fullscreen (`f` or the green dot). The
 jellyfish toggle is in the window, waiting for her coming build.
 

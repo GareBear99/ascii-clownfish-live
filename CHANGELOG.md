@@ -3,7 +3,30 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
-## v1.5.1 — The Reef Code on the web
+## v1.6.0 — featherweight
+
+The Reef Code goes native and featherweight. One native C binary —
+no Electron, no Node, no Python sidecar, no browser at runtime. Sim and
+glyph paint in C, GL glyph-atlas draw in one pass, dirty cells only,
+adaptive cadence (60 fps watched, 4 fps hidden). Black glass default,
+bright option (`t`), phone-sized windowed, fullscreen fills, zoom
+40–300%, cameras clownfish / minnows / full, code panel (`c`, off by
+default now), pause, minnow count, jellyfish toggle waiting for her
+coming build. Same room: one clownfish with his own memory, seven
+minnows with one collective bank, collective feeding, plankton for
+whoever missed the piece, fed minnows never touch plankton.
+
+Measured: 183 KB Mac binary, 60 fps displayed on an Intel Mac mini,
+CPU about 5–8%, memory about 35 MB — roughly a quarter of the RAM and
+a fraction of the CPU of the Electron window. Headless bench 225 fps
+Mac / 199 fps Linux. Build it: `reef-code/native-shell/build-mac.sh`
+on a Mac, `make` in `reef-code/native-shell/` on Linux.
+
+The web version is live on GitHub Pages and opens fullscreened, code
+panel off by default (the `code` button or `c` brings it back):
+https://garebear99.github.io/ascii-clownfish-live/
+
+## v1.5.1 — The Reef Code on the web (shipped in v1.6.0)
 
 The Reef Code now plays in the browser:
 https://garebear99.github.io/ascii-clownfish-live/

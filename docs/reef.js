@@ -2243,7 +2243,7 @@ const ui = {
   camera: ["clownfish", "minnows", "full"].includes(settings.camera)
     ? settings.camera : "minnows",
   zoom: clamp(Number(settings.zoom) || 1, 0.4, 3.0),
-  code: settings.code !== false,
+  code: settings.code === true, /* code panel DEFAULT OFF */
   paused: false,
   minnows: clamp(Math.round(settings.minnows ?? 7), 0, 30),
 };
@@ -2486,7 +2486,7 @@ document.addEventListener("keydown", (e) => {
    close in a browser tab — they say so instead of faking it.
    If the browser refuses the Fullscreen API, the window still fills
    the tab (same wide grid) instead of doing nothing. */
-let fillMode = false;
+let fillMode = true; /* fullscreen-fill layout by default */
 function setFillUi(on) {
   fillMode = on;
   document.body.classList.toggle("fullscreen", on);
@@ -2499,7 +2499,6 @@ async function toggleFullscreen() {
     await document.exitFullscreen().catch(() => {});
     return;
   }
-  if (fillMode) { setFillUi(false); return; }
   try {
     await document.documentElement.requestFullscreen(
       { navigationUI: "hide" });
@@ -2513,7 +2512,8 @@ async function toggleFullscreen() {
   }
 }
 document.addEventListener("fullscreenchange", () => {
-  setFillUi(Boolean(document.fullscreenElement));
+  /* exiting true fullscreen returns to the fullscreen-fill layout */
+  setFillUi(true);
 });
 maxDot.addEventListener("click", toggleFullscreen);
 document.getElementById("dot-close").addEventListener("click", () => {

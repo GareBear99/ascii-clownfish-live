@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304070a'/%3E%3Ctext x='32' y='44' font-family='monospace' font-size='34' fill='%23ff7a16' text-anchor='middle'%3E%40%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="fullscreen code-off">
   <div class="window" id="window">
     <div class="titlebar">
       <div class="dots">
@@ -30,7 +30,7 @@
         <div class="handle" id="handle">@ascii.lab</div>
       </div>
 
-      <div class="code-panel" id="code-panel" aria-label="Code driving the picture"></div>
+      <div class="code-panel hidden" id="code-panel" aria-label="Code driving the picture"></div>
     </main>
 
     <div class="controls">
@@ -46,7 +46,7 @@
         <button id="btn-zoom-in" title="Zoom in (+)">+</button>
       </div>
       <div class="group">
-        <button id="btn-code" class="active" title="Code panel (c)">code</button>
+        <button id="btn-code" title="Code panel (c)" aria-pressed="false">code</button>
         <button id="btn-pause" title="Pause (space)">pause</button>
       </div>
       <div class="group" aria-label="Minnows">
