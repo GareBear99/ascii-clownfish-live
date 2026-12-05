@@ -893,6 +893,93 @@ function currentAt(x, y, z, t, out) {
   out[2] = 0.08 * Math.cos(W2 * t + 3.0 * x);
 }
 
+/* original arm dice: numpy default_rng(11)/(31) tables, exact */
+const ARM_LON=[
+0.807830,3.137055,3.779326,0.180258,0.929447,
+5.832122,0.442466,0.815394,5.958523,3.907410,
+2.318452,3.213158,4.164765,1.729816,0.866879,
+4.951399,4.212000,3.219393,5.131706,3.449942,
+6.163262,1.284971,3.479190,3.038704,2.219691,
+3.717103,1.478441,5.040388,5.449617,0.809021,
+2.934708,1.741353,0.522239,5.629384,2.701447,
+0.927972,4.230860,1.270561,5.663859,1.364383,
+0.207814,1.261469,2.172398,2.946237,5.693410,
+4.381649,2.132015,0.106043,1.004202,6.260791];
+const ARM_LAT=[
+0.518227,0.792228,0.099592,0.082970,0.983909,
+0.667997,0.349868,0.359247,0.129558,0.208599,
+0.075795,0.975416,0.525786,0.164566,0.851272,
+0.231564,0.105690,0.680514,1.046818,0.077548,
+0.932906,0.226047,0.132852,0.071008,0.332944,
+0.836353,0.556790,0.992744,0.253479,0.356869,
+0.295968,1.152098,1.104358,0.384658,0.491151,
+0.355934,0.860218,0.087654,0.110404,0.455005,
+0.282306,0.983073,0.854425,0.618214,0.756320,
+0.793739,0.902950,1.087142,0.186136,0.713706];
+const ARM_LEN=[
+0.660321,0.786115,0.930240,0.975773,0.918876,
+0.614871,0.750953,0.668484,1.019497,0.660486,
+0.702612,0.750032,0.625572,0.965562,0.867272,
+0.667094,0.809273,0.633041,0.856612,0.697299,
+0.616228,0.648400,0.833210,0.867532,0.736416,
+0.870250,0.747868,0.654877,0.732388,0.766013,
+0.983308,0.648577,0.636189,0.835831,1.004625,
+0.981047,0.894103,0.628035,0.938689,0.887017,
+0.660451,0.795276,0.620716,0.936788,0.901826,
+0.937944,0.919375,0.712248,0.931691,0.704652];
+const ARM_CURL=[
+-0.653497,0.751618,-0.640281,0.201076,
+0.228323,-0.609003,0.126116,0.418812,
+0.196382,0.109627,0.398621,0.067580,
+0.141299,-0.053219,0.265358,-0.395381,
+0.332541,-0.212227,-0.458074,0.153405,
+0.711041,0.403905,-0.216573,0.293185,
+-0.190768,-0.052088,0.037602,-0.973232,
+0.080478,-0.432436,-0.292907,-0.619244,
+-0.636954,-0.396171,0.346751,0.699737,
+-0.010586,0.458552,-0.110872,-0.803029,
+0.062965,0.187172,-0.180019,0.126934,
+0.240474,-0.362631,-0.620270,-0.092927,
+-0.088645,-0.148119,0.414644,0.724747,
+-0.174992,0.293532,0.395191,0.299526,
+0.439944,-0.163482,0.310719,0.850282,
+0.337540,-0.260355,0.255239,0.530200,
+0.154974,-0.236628,0.648094,-0.524902,
+0.211439,-0.006794,-0.501340,0.512169,
+0.146113,-0.490055,0.252726,-0.181272,
+-0.799171,-0.289340,0.110692,0.266995,
+0.069537,0.018969,0.197396,-0.088610,
+0.494321,0.062429,0.123447,0.227136,
+-0.444011,-0.297875,0.642003,0.140830,
+-0.118699,0.143423,-0.202281,0.116998,
+-0.279666,0.115928,-0.662635,0.558986];
+const ARM_BEAT=[6,8,6,4,6,7,4,6,5,7,7,4,4,4,7,4,8,8,7,5,5,6,8,8,4,7,4,5,5,6,7,4,6,5,4,5,6,4,7,8,8,8,8,6,5,7,4,6,6,7,5,8,7,6,5,4,7,7,6,7,8,8,7,7,4,5,5,4,5,6,8,7,8,7,7,7,4,6,6,7,6,5,5,5,7,6,5,4,5,8,5,4,7,8,5,7,7,5,8,5];
+const ARM_PHASE=[
+1.557595,3.888869,0.196087,2.669253,
+4.734479,2.861547,3.943866,2.689872,
+3.944585,5.430426,4.244125,5.638734,
+5.284615,3.154547,2.614718,4.392705,
+4.286086,1.993659,3.921809,2.449654,
+6.155707,1.463180,2.637081,5.346660,
+2.976852,1.643984,1.422618,4.559692,
+4.186098,1.995844,1.951462,3.274353,
+5.457404,4.143868,0.361369,3.939549,
+5.918722,2.616128,5.473958,5.657563,
+1.398392,2.220721,1.392189,3.091066,
+4.286018,4.844601,0.404545,5.833708,
+0.432385,5.781550,2.990044,0.430266,
+0.078574,0.836571,0.087744,5.939069,
+3.686411,1.506269,0.535304,3.490977,
+2.449835,1.035143,1.821219,4.752837,
+0.221586,5.082229,5.747002,5.489069,
+0.760535,5.031295,4.375532,0.365310,
+0.910842,2.437023,2.734975,4.193752,
+3.907902,3.788226,1.497397,6.152567,
+5.624484,1.671709,5.671049,5.030475,
+2.034859,5.280354,4.089707,3.722110,
+2.178569,0.155632,5.734511,5.672515,
+3.450348,3.981972,4.961753,0.029462,
+1.385785,0.466981,6.108594,2.946032];
 class Anemone {
   static LIFE_U = Array.from({ length: NODES },
     (_, j) => (j / (NODES - 1)) ** 0.7);
@@ -902,16 +989,14 @@ class Anemone {
     (_, j) => Math.sin(5.0 * j / (NODES - 1)));
   constructor(centre) {
     this.centre = centre;
-    const a = mulberry(11), b = mulberry(31);
-    const lon = [], lat = [], len = [], curl = [], beat = [], phase = [];
+    /* exact original dice (numpy PCG64 rng 11/31), tabled above:
+       mulberry here gave a different anemone entirely */
+    const lon = ARM_LON, lat = ARM_LAT, len = ARM_LEN;
+    const curl = [], beat = [], phase = [];
     for (let i = 0; i < ARMS; i++) {
-      lon.push(a() * TAU);
-      lat.push(0.06 + 1.12 * a() ** 1.15);
-      len.push(0.60 + 0.42 * a());
-      a();                                    // kept so the dice roll alike
-      curl.push([a.normal() * 0.42, a.normal() * 0.42]);
-      beat.push([4 + b.int(5), 4 + b.int(5)]);
-      phase.push([b() * TAU, b() * TAU]);
+      curl.push([ARM_CURL[i * 2], ARM_CURL[i * 2 + 1]]);
+      beat.push([ARM_BEAT[i * 2], ARM_BEAT[i * 2 + 1]]);
+      phase.push([ARM_PHASE[i * 2], ARM_PHASE[i * 2 + 1]]);
     }
     this.beat = beat; this.phase = phase;
     const N = ARMS * NODES;
@@ -1097,9 +1182,10 @@ class Anemone {
       let prevGlow = 0;
       for (let j = 0; j < NODES; j++) {
         const n = i * NODES + j, o = n * 3;
-        let g = this.glow[n] * decay;
-        if (j > 0) g += GLOW_RUN * STEP * (prevGlow - this.glow[n]);
-        prevGlow = this.glow[n];
+        const pd = this.glow[n] * decay;
+        let g = pd;
+        if (j > 0) g += GLOW_RUN * STEP * (prevGlow - pd);
+        prevGlow = pd;
         const dx = x[o] - place[0], dy = x[o + 1] - place[1],
               dz = x[o + 2] - place[2];
         const rush = rushBase * Math.exp(-(dx * dx + dy * dy + dz * dz) / 0.16);
@@ -1732,15 +1818,6 @@ const HALF_VEC = (() => {
   const n = Math.hypot(...v);
   return v.map((x) => x / n);
 })();
-/* broken-rim pattern per arm/sample, was a sin() per sample */
-const ANEM_BROKEN = (() => {
-  const table = new Uint8Array(ARMS * 18);
-  for (let i = 0; i < ARMS; i++)
-    for (let sIdx = 0; sIdx < 18; sIdx++)
-      table[i * 18 + sIdx] = Math.sin(sIdx * 1.17 + i * 2.1) > -0.86 ? 1 : 0;
-  return table;
-})();
-
 /* Adaptive quality tiers. The reef is ~24k point stamps a frame
    into a few thousand cells, so the cheap levers, in order: fewer
    glow passes, a coarser grid (bigger letters, same framing),
@@ -2285,13 +2362,13 @@ class ReefView {
       }
     }
 
-    /* anemone arms: soft tubes, bright broken rim, pale tips.
-       Per-sample constants (tipness, thickness, tone bases) are
-       tabled per sample count; arm order is an insertion sort on a
-       reused array (nearly sorted frame to frame). */
+    /* anemone arms: original draw_arms 1:1 — Hermite curve through
+       the 14 nodes at 34 points, resampled to 90, each cell takes
+       its nearest sample (argmin), arms painted far-to-near by mean
+       z. Lower tiers resample fewer points, same method. */
     {
       const anem = sim.anemone;
-      const SAMPLES = q.anem;
+      const SAMPLES = q.anem >= 18 ? 90 : q.anem * 5;
       if (!this._anemTables) this._anemTables = new Map();
       let tab = this._anemTables.get(SAMPLES);
       if (!tab) {
@@ -2302,21 +2379,34 @@ class ReefView {
           baseG: new Float32Array(SAMPLES),
           baseB: new Float32Array(SAMPLES),
           tip2: new Float32Array(SAMPLES),
-          shineTip: new Float32Array(SAMPLES) };
+          shineTip: new Float32Array(SAMPLES),
+          broken: new Uint8Array(ARMS * SAMPLES) };
+        /* thickness table on the 34-point curve, interp to samples */
+        const thick34 = new Float32Array(34);
+        for (let sIdx = 0; sIdx < 34; sIdx++) {
+          const u = sIdx / 33;
+          const cap = Math.sqrt(clamp(1 - ((u - 0.90) / 0.10) ** 2, 0, 1));
+          thick34[sIdx] = u > 0.90 ? (ARM_R + 0.006) * cap + 0.004
+            : ARM_R + 0.008 - 0.014 * u +
+              0.012 * Math.exp(-(((u - 0.86) / 0.08) ** 2));
+        }
         for (let sIdx = 0; sIdx < SAMPLES; sIdx++) {
           const u = sIdx / (SAMPLES - 1);
           const tipness = ease((u - 0.30) / 0.62);
-          const cap = Math.sqrt(clamp(1 - ((u - 0.90) / 0.10) ** 2, 0, 1));
+          const f34 = u * 33, i34 = Math.min(Math.floor(f34), 32);
           tab.u[sIdx] = u;
           tab.tip[sIdx] = tipness;
-          tab.thick[sIdx] = u > 0.90 ? (ARM_R + 0.006) * cap + 0.004
-            : ARM_R + 0.008 - 0.014 * u +
-              0.012 * Math.exp(-(((u - 0.86) / 0.08) ** 2));
+          tab.thick[sIdx] = thick34[i34] * (1 - (f34 - i34)) +
+            thick34[i34 + 1] * (f34 - i34);
           tab.baseR[sIdx] = STEM[0] * (1 - tipness) + TIP[0] * tipness;
           tab.baseG[sIdx] = STEM[1] * (1 - tipness) + TIP[1] * tipness;
           tab.baseB[sIdx] = STEM[2] * (1 - tipness) + TIP[2] * tipness;
           tab.tip2[sIdx] = tipness * tipness;
           tab.shineTip[sIdx] = 0.25 + 0.75 * tipness;
+          for (let i = 0; i < ARMS; i++)
+            tab.broken[i * SAMPLES + sIdx] =
+              Math.sin(sIdx * 0.9 * 89 / (SAMPLES - 1) + i * 2.1) > -0.86
+                ? 1 : 0;
         }
         this._anemTables.set(SAMPLES, tab);
       }
@@ -2326,8 +2416,50 @@ class ReefView {
         for (let i = 0; i < ARMS; i++) this._armOrder[i] = i;
       }
       const order = this._armOrder, armZ = this._armZ;
-      for (let i = 0; i < ARMS; i++)
-        armZ[i] = anem.x[(i * NODES + 7) * 3 + 2];
+      const ax = anem.x, aglow = anem.glow;
+      /* Hermite line per arm, projected; mean view-z for paint order */
+      if (!this._armLine || this._armLine.length < ARMS * SAMPLES * 4)
+        this._armLine = new Float32Array(ARMS * SAMPLES * 4);
+      const line = this._armLine;
+      for (let i = 0; i < ARMS; i++) {
+        let zSum = 0;
+        for (let sIdx = 0; sIdx < SAMPLES; sIdx++) {
+          /* 34-point Hermite, then linear resample: compose both */
+          const f34 = tab.u[sIdx] * 33;
+          const h0 = Math.min(Math.floor(f34), 32), hf = f34 - h0;
+          const fine = (h0 + hf) / 33 * (NODES - 1);
+          const j0 = Math.min(Math.floor(fine), NODES - 2);
+          const fr = fine - j0;
+          const o = (i * NODES + j0) * 3;
+          const jm = Math.max(j0 - 1, 0), jp = Math.min(j0 + 2, NODES - 1);
+          const fr2 = fr * fr, fr3 = fr2 * fr;
+          const h00 = 2 * fr3 - 3 * fr2 + 1, h10 = fr3 - 2 * fr2 + fr;
+          const h01 = -2 * fr3 + 3 * fr2, h11 = fr3 - fr2;
+          let px = 0, py = 0, pz = 0;
+          const base = i * NODES * 3;
+          px = h00 * ax[o] + h10 * (ax[base + Math.min(j0 + 1, NODES - 1) * 3] - ax[base + jm * 3]) / 2 +
+               h01 * ax[o + 3] + h11 * (ax[base + jp * 3] - ax[o]) / 2;
+          py = h00 * ax[o + 1] + h10 * (ax[base + Math.min(j0 + 1, NODES - 1) * 3 + 1] - ax[base + jm * 3 + 1]) / 2 +
+               h01 * ax[o + 4] + h11 * (ax[base + jp * 3 + 1] - ax[o + 1]) / 2;
+          pz = h00 * ax[o + 2] + h10 * (ax[base + Math.min(j0 + 1, NODES - 1) * 3 + 2] - ax[base + jm * 3 + 2]) / 2 +
+               h01 * ax[o + 5] + h11 * (ax[base + jp * 3 + 2] - ax[o + 2]) / 2;
+          const glow = aglow[i * NODES + j0] * (1 - fr) +
+            aglow[i * NODES + j0 + 1] * fr;
+          const qx = px - PIVOT[0], qy = py - PIVOT[1],
+                qz = pz - PIVOT[2];
+          const vz = v20 * qx + v21 * qy + v22 * qz + PIVOT[2];
+          const shrink = scaleD / (CAM_D + vz);
+          const lo = (i * SAMPLES + sIdx) * 4;
+          line[lo] = halfW + shrink *
+            (v00 * qx + v02 * qz + PIVOT[0] - centre[0]);
+          line[lo + 1] = midY - shrink *
+            (v10 * qx + v11 * qy + v12 * qz + PIVOT[1] - centre[1]);
+          line[lo + 2] = vz;
+          line[lo + 3] = glow;
+          zSum += vz;
+        }
+        armZ[i] = zSum / SAMPLES;
+      }
       for (let i = 1; i < ARMS; i++) {
         const idx = order[i], z = armZ[idx];
         let j = i - 1;
@@ -2336,79 +2468,107 @@ class ReefView {
         }
         order[j + 1] = idx;
       }
-      const ax = anem.x, aglow = anem.glow;
+      /* nearest-sample stamp per arm into a bbox distance buffer */
+      if (!this._armBest) {
+        this._armBest = new Float32Array(4096);
+        this._armBestJ = new Int16Array(4096);
+        this._armBestOx = new Float32Array(4096);
+        this._armBestOy = new Float32Array(4096);
+      }
       for (let oi = 0; oi < ARMS; oi++) {
         const i = order[oi];
         const depth = clamp(1.1 - 0.7 * anem.back[i], 0.30, 1.0);
         const shineDepth = 0.55 + 0.45 * depth;
+        let minSx = 1e9, maxSx = -1e9, minSy = 1e9, maxSy = -1e9;
         for (let sIdx = 0; sIdx < SAMPLES; sIdx++) {
-          const u = tab.u[sIdx];
-          const fine = u * (NODES - 1);
-          const j0 = Math.min(Math.floor(fine), NODES - 2);
-          const fr = fine - j0, fr1 = 1 - fr;
-          const o0 = (i * NODES + j0) * 3, o1 = o0 + 3;
-          const px = ax[o0] * fr1 + ax[o1] * fr;
-          const py = ax[o0 + 1] * fr1 + ax[o1 + 1] * fr;
-          const pz = ax[o0 + 2] * fr1 + ax[o1 + 2] * fr;
-          const glow = aglow[i * NODES + j0] * fr1 +
-            aglow[i * NODES + j0 + 1] * fr;
-          const qx = px - PIVOT[0], qy = py - PIVOT[1],
-                qz = pz - PIVOT[2];
-          const vz = v20 * qx + v21 * qy + v22 * qz + PIVOT[2];
-          const shrink = scaleD / (CAM_D + vz);
-          const sx = halfW + shrink *
-            (v00 * qx + v02 * qz + PIVOT[0] - centre[0]);
-          const sy = midY - shrink *
-            (v10 * qx + v11 * qy + v12 * qz + PIVOT[1] - centre[1]);
-          const rad = Math.max(tab.thick[sIdx] * shrink, 1);
-          const c0 = Math.max(0, Math.floor((sx - rad) / CW));
-          const c1 = Math.min(cols - 1, Math.floor((sx + rad) / CW));
-          const r0 = Math.max(0, Math.floor((sy - rad) / CH));
-          const r1 = Math.min(rows - 1, Math.floor((sy + rad) / CH));
-          const tipness = tab.tip[sIdx], tip2 = tab.tip2[sIdx];
-          const toneR = tab.baseR[sIdx] * depth;
-          const toneG = tab.baseG[sIdx] * depth;
-          const toneB = tab.baseB[sIdx] * depth;
-          const shine = glow * shineDepth * tab.shineTip[sIdx];
-          const broken = ANEM_BROKEN[i * 18 + sIdx];
-          const valueBase = 0.14 + 0.42 * tip2 + 0.25 * shine;
-          const invRad = 1 / rad, invRad2 = invRad * invRad;
-          for (let r = r0; r <= r1; r++) {
+          const lo = (i * SAMPLES + sIdx) * 4;
+          const shrink = scaleD / (CAM_D + line[lo + 2]);
+          const rad = tab.thick[sIdx] * shrink;
+          if (line[lo] - rad < minSx) minSx = line[lo] - rad;
+          if (line[lo] + rad > maxSx) maxSx = line[lo] + rad;
+          if (line[lo + 1] - rad < minSy) minSy = line[lo + 1] - rad;
+          if (line[lo + 1] + rad > maxSy) maxSy = line[lo + 1] + rad;
+        }
+        const c0 = Math.max(0, Math.floor(minSx / CW));
+        const c1 = Math.min(cols - 1, Math.floor(maxSx / CW));
+        const r0 = Math.max(0, Math.floor(minSy / CH));
+        const r1 = Math.min(rows - 1, Math.floor(maxSy / CH));
+        if (c0 > c1 || r0 > r1) continue;
+        const bw = c1 - c0 + 1, bh = r1 - r0 + 1;
+        if (bw * bh > this._armBest.length) {
+          this._armBest = new Float32Array(bw * bh);
+          this._armBestJ = new Int16Array(bw * bh);
+          this._armBestOx = new Float32Array(bw * bh);
+          this._armBestOy = new Float32Array(bw * bh);
+        }
+        const best = this._armBest, bestJ = this._armBestJ;
+        const bestOx = this._armBestOx, bestOy = this._armBestOy;
+        best.fill(1e9, 0, bw * bh);
+        for (let sIdx = 0; sIdx < SAMPLES; sIdx++) {
+          const lo = (i * SAMPLES + sIdx) * 4;
+          const sx = line[lo], sy = line[lo + 1];
+          const shrink = scaleD / (CAM_D + line[lo + 2]);
+          const rad = tab.thick[sIdx] * shrink;
+          const sc0 = Math.max(c0, Math.floor((sx - rad) / CW));
+          const sc1 = Math.min(c1, Math.floor((sx + rad) / CW));
+          const sr0 = Math.max(r0, Math.floor((sy - rad) / CH));
+          const sr1 = Math.min(r1, Math.floor((sy + rad) / CH));
+          const invRad = 1 / rad;
+          for (let r = sr0; r <= sr1; r++) {
             const oy = (r + 0.5) * CH - sy;
-            const rowBase = r * cols;
-            for (let c = c0; c <= c1; c++) {
+            const rowOff = (r - r0) * bw - c0;
+            for (let c = sc0; c <= sc1; c++) {
               const ox = (c + 0.5) * CW - sx;
-              const d2 = (ox * ox + oy * oy) * invRad2;
-              if (d2 >= 1.0) continue;
-              const idx = rowBase + c;
-              if (vz >= zbuf[idx]) continue;
-              let lit = 0.5 - 0.5 * (ox * 0.8 + oy * 0.6) * invRad;
-              lit = lit < 0 ? 0 : lit > 1 ? 1 : lit;
-              const rim = d2 > 0.49;
-              let g, k;
-              if (rim) {
-                g = lineGlyph(-oy, ox);
-                k = (0.50 + 0.38 * lit + 0.22 * tipness) *
-                  (broken ? 1.0 : 0.45);
-              } else {
-                const value = valueBase + 0.24 * lit;
-                const fillIdx = Math.floor(value * 1.25 * FILL_G.length);
-                g = FILL_G[fillIdx < 0 ? 0 :
-                  fillIdx > FILL_G.length - 1 ? FILL_G.length - 1 : fillIdx];
-                k = 0.16 + 0.26 * lit + 0.5 * tip2;
+              const d = Math.sqrt(ox * ox + oy * oy) * invRad;
+              const bi = rowOff + c;
+              if (d < best[bi]) {
+                best[bi] = d; bestJ[bi] = sIdx;
+                bestOx[bi] = ox; bestOy[bi] = oy;
               }
-              const shineK2 = shine * (rim ? 0.62 : 0.34);
-              chars[idx] = g;
-              const i3 = idx * 3;
-              let cr = toneR * k + GLOW_INK[0] * shineK2;
-              let cg = toneG * k + GLOW_INK[1] * shineK2;
-              let cb = toneB * k + GLOW_INK[2] * shineK2;
-              ink[i3] = cr > 1 ? 1 : cr;
-              ink[i3 + 1] = cg > 1 ? 1 : cg;
-              ink[i3 + 2] = cb > 1 ? 1 : cb;
-              zbuf[idx] = vz;
-              dmap[idx] = vz;
             }
+          }
+        }
+        for (let r = r0; r <= r1; r++) {
+          const rowBase = r * cols, brow = (r - r0) * bw - c0;
+          for (let c = c0; c <= c1; c++) {
+            const bi = brow + c, d = best[bi];
+            if (d >= 1.0) continue;
+            const sIdx = bestJ[bi];
+            const lo = (i * SAMPLES + sIdx) * 4;
+            const vz = line[lo + 2], idx = rowBase + c;
+            if (vz >= zbuf[idx]) continue;
+            const ox = bestOx[bi], oy = bestOy[bi];
+            const shrink = scaleD / (CAM_D + vz);
+            const rad = Math.max(tab.thick[sIdx] * shrink, 1);
+            let lit = 0.5 - 0.5 * (ox * 0.8 + oy * 0.6) / rad;
+            lit = lit < 0 ? 0 : lit > 1 ? 1 : lit;
+            const rim = d > 0.70;
+            const tipness = tab.tip[sIdx], tip2 = tab.tip2[sIdx];
+            const shine = line[lo + 3] * shineDepth * tab.shineTip[sIdx];
+            let g, k;
+            if (rim) {
+              g = lineGlyph(-oy, ox);
+              k = (0.50 + 0.38 * lit + 0.22 * tipness) *
+                (tab.broken[i * SAMPLES + sIdx] ? 1.0 : 0.45);
+            } else {
+              const value = 0.14 + 0.24 * lit + 0.42 * tip2 +
+                0.25 * shine;
+              const fillIdx = Math.floor(value * 1.25 * FILL_G.length);
+              g = FILL_G[fillIdx < 0 ? 0 :
+                fillIdx > FILL_G.length - 1 ? FILL_G.length - 1 : fillIdx];
+              k = 0.16 + 0.26 * lit + 0.5 * tip2;
+            }
+            const shineK2 = shine * (rim ? 0.62 : 0.34);
+            chars[idx] = g;
+            const i3 = idx * 3;
+            let cr = tab.baseR[sIdx] * depth * k + GLOW_INK[0] * shineK2;
+            let cg = tab.baseG[sIdx] * depth * k + GLOW_INK[1] * shineK2;
+            let cb = tab.baseB[sIdx] * depth * k + GLOW_INK[2] * shineK2;
+            ink[i3] = cr > 1 ? 1 : cr;
+            ink[i3 + 1] = cg > 1 ? 1 : cg;
+            ink[i3 + 2] = cb > 1 ? 1 : cb;
+            zbuf[idx] = vz;
+            dmap[idx] = vz;
           }
         }
       }

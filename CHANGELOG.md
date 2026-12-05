@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.6.7 — web anemone is the original anemone
+
+- Arm dice tabled from the original numpy rng (11/31): same 50 arms,
+  same roots, curl, beat and phase — the browser anemone was rolled
+  with a different RNG and was a different animal
+- draw_arms 1:1: Hermite curve at 34 points resampled to 90, each
+  cell takes its nearest sample, arms painted far-to-near by mean z,
+  broken rim on the original 90-sample pattern
+- Touch glow diffuses the decayed glow, as the original
+
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
