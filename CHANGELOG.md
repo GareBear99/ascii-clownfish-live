@@ -3,6 +3,26 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.6.6 — web paint() is the original paint(), 1:1
+
+Gary: closer, but why not the same. Because the web glow was an
+approximation (grown mip quads, ink-thresholded, alpha 0.30/0.42,
+no rays, bold native atlas) of the original paint() (sharp glyph
+layer + 0.6 near Gaussian blur + 0.5 far Gaussian blur + 0.10
+vertical rays, original font(20) regular atlas). Now the browser
+runs the actual pipeline on the GPU: sharp layer at exact 12x18
+cell pixels with the original atlas bytes, BOX 4x downsample,
+separable Gaussian near sigma 2.2 / far sigma 9 on the small
+layer, rays, composite at the original alphas. Same grid fed to
+Python paint() and the web canvas at 1080x1296: mean pixel diff
+0.84/255. Composition back to original frame(): code on 90x72
+scene over the panel, code off 90x106 filling the frame, note at
+(96,130), panel font 21 / 30px lines, 3 HUD rows in the
+clownfish camera (reef line only on minnows/full), minnows dimmed
+0.65 in the clownfish camera, no invented coral dim. Software
+WebGL that crawls under 12 fps now falls back to canvas in 4 s
+(canvas 35 fps headless; real GPU runs the pipeline trivially).
+
 ## v1.6.5 — web matches the reference frame
 
 Gary's reference (live-clownfish-choice) is a 1080x1920 portrait:

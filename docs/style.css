@@ -550,3 +550,109 @@ body.fullscreen .controls {
 body.fullscreen .controls::-webkit-scrollbar { display: none; }
 body.fullscreen .controls .group { flex: none; }
 body.fullscreen .status { height: 20px; }
+
+/* ---- SAME AS REFERENCE composition (v1.6.6) ---------------------
+   Original frame is 1080x1920 portrait: scene 1080x1296 on top,
+   code panel 1080x624 below (code off: scene 1080x1908 fills).
+   Fullscreen centres that portrait composition on flat black,
+   panel BELOW the scene (not beside it), note/handle at the
+   original frame coordinates (96,130) font 20, panel font 21
+   lines 30px numbers x14 text x88. Controls/title are translucent
+   overlays, the only non-reference chrome. */
+.main { container-type: inline-size; }
+.scene-wrap {
+  background: #000;
+  box-shadow: none;
+}
+.note, .handle {
+  bottom: auto;
+  top: 10.03%;            /* 130 / 1296 scene height */
+  font-size: 1.85cqw;     /* font 20 at 1080 wide */
+  color: rgb(120, 132, 150);
+}
+.note { left: 8.89%; }    /* 96 / 1080 */
+.handle { right: 8.89%; }
+.code-panel {
+  background: rgb(8, 10, 14);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-top: 1px solid rgb(40, 48, 60);
+  padding: 1.30cqw 0 0 1.30cqw;   /* 14px at 1080 */
+  font-size: 1.94cqw;             /* font 21 */
+  line-height: 2.78cqw;           /* 30px lines */
+}
+.code-panel .ln { width: 6.85cqw; }  /* text starts x88 */
+
+body.fullscreen .window { position: relative; background: #000; }
+body.fullscreen .main {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: min(100vw, calc(100dvh * 0.5625));
+  margin: 0 auto;
+  background: #000;
+}
+body.fullscreen .scene-wrap { flex: 1296 1 0; min-height: 0; }
+body.fullscreen.code-off .scene-wrap { flex: 1 1 0; }
+body.fullscreen .code-panel {
+  flex: 624 1 0;
+  min-height: 0;
+  border-left: 0;
+  border-top: 1px solid rgb(40, 48, 60);
+  padding: 1.30cqw 0 0 1.30cqw;
+  font-size: 1.94cqw;
+  line-height: 2.78cqw;
+}
+body.fullscreen .code-panel .ln { width: 6.85cqw; }
+body.fullscreen .note, body.fullscreen .handle {
+  bottom: auto;
+  top: 10.03%;
+  font-size: 1.85cqw;
+}
+body.fullscreen .note { left: 8.89%; }
+body.fullscreen .handle { right: 8.89%; }
+body.fullscreen .titlebar {
+  position: absolute; top: 0; right: 0; z-index: 5;
+  padding: 8px 10px; border-bottom: 0; background: transparent;
+  opacity: .55;
+}
+body.fullscreen .title, body.fullscreen .badge { display: none; }
+body.fullscreen .controls {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  justify-content: center;
+  padding: 6px 10px;
+  border-top: 0;
+  background: rgba(2, 4, 7, .55);
+}
+body.fullscreen .controls::-webkit-scrollbar { display: none; }
+body.fullscreen .status {
+  position: absolute; left: 0; right: 0; bottom: 42px; z-index: 5;
+  text-align: center; padding: 2px 10px;
+  background: transparent; pointer-events: none;
+  text-shadow: 0 1px 4px #000;
+}
+@media (max-width: 700px) {
+  body.fullscreen .main { width: 100vw; }
+  body.fullscreen .code-panel { height: auto; font-size: 1.94cqw; }
+  body.fullscreen .controls { justify-content: flex-start; }
+}
+body.code-off .note, body.code-off .handle { top: 6.81%; } /* 130/1908 */
+
+/* v1.6.6 layout correction: keep the v1.6.5 absolute composition
+   (scene top 67.5%, panel bottom 32.5%); code-off scene fills
+   the whole frame at 90x106 like original frame(code=False). */
+body.fullscreen .main { position: absolute; inset: 0; display: block; }
+body.fullscreen .scene-wrap {
+  position: absolute; inset: 0 0 auto 0; height: 67.5%;
+  margin: 0; aspect-ratio: auto; max-height: none;
+}
+body.fullscreen.code-off .scene-wrap { height: 100%; }
+body.fullscreen .code-panel {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 32.5%; margin: 0;
+}
+@media (max-width: 700px) {
+  body.fullscreen .code-panel { height: 32.5%; }
+  body.fullscreen .main { width: auto; }
+}
