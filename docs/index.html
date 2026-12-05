@@ -19,7 +19,7 @@
           aria-label="Full screen" aria-pressed="false"></button>
       </div>
       <div class="title">The Reef Code</div>
-      <div class="badge">minnow build</div>
+      <div class="badge">v1.7.0 jellyfish</div>
     </div>
 
     <main class="main">
@@ -34,9 +34,11 @@
     </main>
 
     <div class="controls">
-      <div class="group" role="group" aria-label="Camera">
-        <button data-camera="clownfish" class="active" title="Clownfish camera (1)">clownfish</button>
+      <div class="group" role="group" aria-label="Actors and camera">
+        <button data-actor="dual" class="active" aria-pressed="true" title="All — clownfish + jellyfish, camera follows the jellyfish pair (j)">all</button>
+        <button data-actor="jellyfish" title="Jellyfish only — camera follows the jellyfish (j)">jellyfish</button>
         <button data-camera="minnows" title="Minnows camera (2)">minnows</button>
+        <button data-actor="clownfish" title="Clownfish only — camera follows the clownfish">clownfish</button>
         <button data-camera="full" title="Full reef camera (3)">full</button>
       </div>
       <div class="group" role="group" aria-label="Zoom">
@@ -56,10 +58,6 @@
       </div>
       <button id="btn-theme" title="Theme — black glass / bright glass (t)"
         aria-pressed="false">black</button>
-      <button id="btn-jellyfish" disabled
-        title="Trading the clownfish out with his jellyfish — the coming build">
-        jellyfish · coming
-      </button>
     </div>
     <div class="status" id="status">waking the reef…</div>
   </div>
