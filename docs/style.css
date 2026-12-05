@@ -192,6 +192,16 @@ body.fullscreen .window {
   height: 100dvh;
   border-radius: 0;
   border: 0;
+  /* featherweight: fullscreen fills the tab, there is nothing behind
+     the glass to blur — a viewport-sized backdrop blur over a live
+     canvas was the single biggest compositing cost on the mini */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body.fullscreen .code-panel,
+body.fullscreen .controls button {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 body.fullscreen .titlebar { gap: 14px; padding: 10px 16px; }
 body.fullscreen .dots { gap: 8px; }
@@ -310,6 +320,13 @@ body.theme-bright .window {
 body.theme-bright.fullscreen .window {
   background: linear-gradient(165deg,
     rgba(38, 58, 80, .50), rgba(12, 22, 36, .44) 42%, rgba(6, 12, 22, .50));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body.theme-bright.fullscreen .code-panel,
+body.theme-bright.fullscreen .controls button {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 body.theme-bright .titlebar {
   border-bottom-color: rgba(160, 200, 235, .10);

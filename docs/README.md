@@ -20,4 +20,7 @@ black / bright glass (`t`), fullscreen (`f` or the green dot). The
 jellyfish toggle is in the window, waiting for her coming build.
 
 The fps counter is measured from real animation frames — what it says is
-what your browser is actually painting.
+what your browser is actually painting. Rendering is featherweight like
+the native shell: one WebGL glyph-atlas draw per frame, exact 1:1 cells
+in fullscreen, no blur filters over the live canvas. Add
+`?renderer=canvas` for the Canvas2D fallback.

@@ -3,6 +3,24 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.6.1 — web featherweight
+
+The browser version was visually clunky next to the native shell.
+Cause: a viewport-sized backdrop blur over the live canvas, two
+full-screen canvas filter-blur draws every frame, per-cell text
+painting, and the whole glyph layer resampled at a fractional scale
+so letters crawled. Fixed the featherweight way: one WebGL
+glyph-atlas draw for every lit cell (glow is the same instances,
+mip-softened), exact 1:1 cells in fullscreen, no backdrop blur when
+the window fills the tab, DOM counters at 5 Hz, sim backlog capped
+at 2 steps like native, portrait grids derived from the real width
+instead of 90 columns squeezed into a phone. Canvas2D remains as a
+filter-free fallback, and a crawling software-WebGL tab reloads
+itself into it once. Measured headless on the VM (software
+rendering, no GPU): canvas fallback 4.5 → about 20 fps desktop,
+about 35 fps phone; WebGL paint about 0.2 ms a frame. Same reef,
+same feeding, same memory.
+
 ## v1.6.0 — featherweight
 
 The Reef Code goes native and featherweight. One native C binary —

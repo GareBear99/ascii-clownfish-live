@@ -1341,6 +1341,33 @@ const FIN_PTS = (() => {
     const [col, lum] = finColor(pt.b, pt.margin, pt.rim);
     pt.col = col.map((c) => c * 0.92);
     pt.lum = lum;
+    /* precomputed once: finPoint runs every frame for every point */
+    pt.b15 = pt.b ** 1.5;
+    pt.b2 = pt.b * pt.b;
+    pt.absA = Math.abs(pt.a);
+    if (pt.kind === "tail") {
+      pt.phi = 0.95 * pt.a;
+      pt.span = 0.31 * (1 - 0.13 * pt.a * pt.a);
+      pt.r = pt.b * pt.span;
+      pt.j = Math.round(pt.b * 45);
+      pt.cosPhi = Math.cos(pt.phi);
+      pt.sinPhi = Math.sin(pt.phi);
+    } else if (pt.kind === "pectoral") {
+      pt.phi = 0.8 * pt.a;
+      pt.r = pt.b * 0.21 * (1 - 0.12 * pt.a * pt.a);
+      pt.cosPhi = Math.cos(pt.phi);
+      pt.sinPhi = Math.sin(pt.phi);
+    } else if (pt.kind === "dorsal" || pt.kind === "anal" ||
+               pt.kind === "pelvic") {
+      pt.ox = pt.kind === "dorsal" ? pt.lean * pt.reach
+        : pt.kind === "anal" ? 0.7 * pt.reach : 0.55 * pt.reach;
+      pt.oy = pt.kind === "dorsal" ? pt.reach : -pt.reach;
+      pt.oz = pt.kind === "pelvic" ? pt.side * 0.25 * pt.reach : 0;
+      const n = Math.max(Math.hypot(pt.ox, pt.oy, pt.oz), 1e-9);
+      pt.qx = pt.ox / n * 0.03;
+      pt.qy = pt.oy / n * 0.03;
+      pt.qz = pt.oz / n * 0.03;
+    }
   }
   return pts;
 })();
@@ -1348,45 +1375,35 @@ const FIN_PTS = (() => {
 function finPoint(pt, t, tailWalk, p, q) {
   const { a, b } = pt;
   if (pt.kind === "dorsal") {
-    const ox = pt.lean * pt.reach, oy = pt.reach;
-    p[0] = pt.s - 0.45 + ox * b; p[1] = pt.rootY + oy * b;
+    p[0] = pt.s - 0.45 + pt.ox * b; p[1] = pt.rootY + pt.oy * b;
     p[2] = sway(p[0] + 0.45, t - 0.16 * b) +
-      0.05 * b ** 1.5 * Math.sin(TAU * 1.1 * t - 8 * a - 3 * pt.rear);
-    const n = Math.max(Math.hypot(ox, oy), 1e-9);
-    q[0] = p[0] + ox / n * 0.03; q[1] = p[1] + oy / n * 0.03; q[2] = p[2];
+      0.05 * pt.b15 * Math.sin(TAU * 1.1 * t - 8 * a - 3 * pt.rear);
+    q[0] = p[0] + pt.qx; q[1] = p[1] + pt.qy; q[2] = p[2];
   } else if (pt.kind === "anal") {
-    const ox = 0.7 * pt.reach, oy = -pt.reach;
-    p[0] = pt.s - 0.45 + ox * b; p[1] = pt.rootY + oy * b;
+    p[0] = pt.s - 0.45 + pt.ox * b; p[1] = pt.rootY + pt.oy * b;
     p[2] = sway(p[0] + 0.45, t - 0.18 * b) +
-      0.045 * b ** 1.5 * Math.sin(TAU * 1.1 * t - 7 * a + 1.0);
-    const n = Math.max(Math.hypot(ox, oy), 1e-9);
-    q[0] = p[0] + ox / n * 0.03; q[1] = p[1] + oy / n * 0.03; q[2] = p[2];
+      0.045 * pt.b15 * Math.sin(TAU * 1.1 * t - 7 * a + 1.0);
+    q[0] = p[0] + pt.qx; q[1] = p[1] + pt.qy; q[2] = p[2];
   } else if (pt.kind === "pelvic") {
-    const ox = 0.55 * pt.reach, oy = -pt.reach, oz = pt.side * 0.25 * pt.reach;
-    p[0] = pt.s - 0.45 + ox * b + 0.05 * b * b *
+    p[0] = pt.s - 0.45 + pt.ox * b + 0.05 * pt.b2 *
       Math.sin(TAU * 0.8 * t + 1.5 + pt.side);
-    p[1] = pt.rootY + oy * b;
-    p[2] = pt.side * 0.04 + oz * b + sway(pt.s, t - 0.2 * b) +
-      0.04 * b * b * Math.sin(TAU * 0.8 * t + pt.side + 2 * a);
-    const n = Math.max(Math.hypot(ox, oy, oz), 1e-9);
-    q[0] = p[0] + ox / n * 0.03; q[1] = p[1] + oy / n * 0.03;
-    q[2] = p[2] + oz / n * 0.03;
+    p[1] = pt.rootY + pt.oy * b;
+    p[2] = pt.side * 0.04 + pt.oz * b + sway(pt.s, t - 0.2 * b) +
+      0.04 * pt.b2 * Math.sin(TAU * 0.8 * t + pt.side + 2 * a);
+    q[0] = p[0] + pt.qx; q[1] = p[1] + pt.qy;
+    q[2] = p[2] + pt.qz;
   } else if (pt.kind === "tail") {
-    const phi = 0.95 * a;
-    const span = 0.31 * (1 - 0.13 * a * a);
-    const r = b * span;
-    const j = Math.round(b * 45);
-    p[0] = TAIL_ROOT + span * Math.cos(phi) * tailWalk.far[j];
-    p[1] = 0.075 * a * (1 - b) + r * Math.sin(phi);
-    p[2] = sway(0.98, t) + span * tailWalk.side[j] +
-      0.03 * b * b * Math.sin(TAU * 0.95 * t - 4.2 + 2.5 * Math.abs(a));
-    q[0] = p[0] + Math.cos(phi) * 0.03;
-    q[1] = p[1] + Math.sin(phi) * 0.03;
+    p[0] = TAIL_ROOT + pt.span * pt.cosPhi * tailWalk.far[pt.j];
+    p[1] = 0.075 * a * (1 - b) + pt.r * pt.sinPhi;
+    p[2] = sway(0.98, t) + pt.span * tailWalk.side[pt.j] +
+      0.03 * pt.b2 * Math.sin(TAU * 0.95 * t - 4.2 + 2.5 * pt.absA);
+    q[0] = p[0] + pt.cosPhi * 0.03;
+    q[1] = p[1] + pt.sinPhi * 0.03;
     q[2] = p[2];
   } else {  /* pectoral */
     const side = pt.side;
     const beat = TAU * PECT_HZ * t + (side > 0 ? 0.0 : 2.2) -
-      2.1 * b - 0.5 * Math.abs(a);
+      2.1 * b - 0.5 * pt.absA;
     const stroke = Math.sin(beat) + 0.25 * Math.sin(2 * beat + 0.6);
     const tucked = Math.min(SWIM.effort - 0.55, 1.0);
     const open = 0.72 - 0.20 * tucked + 0.55 * SWIM.brake +
@@ -1394,15 +1411,13 @@ function finPoint(pt, t, tailWalk, p, q) {
     const cosOpen = Math.cos(open), sinOpen = Math.sin(open);
     const axisX = 0.72 * cosOpen, axisY = -0.69 * cosOpen,
           axisZ = side * sinOpen;
-    const phi = 0.8 * a;
-    const r = b * 0.21 * (1 - 0.12 * a * a);
-    const rayX = axisX * Math.cos(phi) + 0.69 * Math.sin(phi);
-    const rayY = axisY * Math.cos(phi) + 0.72 * Math.sin(phi);
-    const rayZ = axisZ * Math.cos(phi);
-    p[0] = 0.375 - 0.45 + rayX * r;
-    p[1] = -0.07 + rayY * r;
-    p[2] = side * halfWidth(0.375) * 0.9 + rayZ * r -
-      side * 0.07 * b * b * Math.cos(beat);
+    const rayX = axisX * pt.cosPhi + 0.69 * pt.sinPhi;
+    const rayY = axisY * pt.cosPhi + 0.72 * pt.sinPhi;
+    const rayZ = axisZ * pt.cosPhi;
+    p[0] = 0.375 - 0.45 + rayX * pt.r;
+    p[1] = -0.07 + rayY * pt.r;
+    p[2] = side * halfWidth(0.375) * 0.9 + rayZ * pt.r -
+      side * 0.07 * pt.b2 * Math.cos(beat);
     q[0] = p[0] + rayX * 0.03; q[1] = p[1] + rayY * 0.03;
     q[2] = p[2] + rayZ * 0.03;
   }
@@ -1576,6 +1591,15 @@ class ReefView {
     this.ink[i * 3 + 2] = col[2];
     if (depth !== undefined) this.dmap[i] = depth;
   }
+  /* scalar twin: no colour-array allocation in the hot loops */
+  setCellRGB(c, r, g, cr, cg, cb, depth) {
+    if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) return;
+    const i = r * this.cols + c;
+    this.chars[i] = g;
+    this.ink[i * 3] = cr; this.ink[i * 3 + 1] = cg;
+    this.ink[i * 3 + 2] = cb;
+    if (depth !== undefined) this.dmap[i] = depth;
+  }
   textRow(r, line, col) {
     for (let c = 0; c < Math.min(line.length, this.cols); c++)
       this.setCell(c, r, glyphId(line[c]), col, 0);
@@ -1590,8 +1614,14 @@ class ReefView {
     if (this.wide) {
       scale = 660.0 * rows / 72.0;
       midY = rows * CH * 640.0 / 1296.0;
-    } else if (rows === 72) { scale = 660; midY = 640; }
-    else { scale = 740; midY = 960; }
+    } else if (rows / cols > 0.95) {
+      /* tall portrait (code off): same framing, grid-size relative */
+      scale = 740.0 * cols / 90.0;
+      midY = 960.0 * rows / 106.0;
+    } else {
+      scale = 660.0 * cols / 90.0;
+      midY = 640.0 * rows / 72.0;
+    }
 
     /* camera: clownfish lazy follow, minnows school centre, or the
        whole reef pulled back; user zoom multiplies each base */
@@ -1650,8 +1680,8 @@ class ReefView {
       const c = Math.floor(((dx * cols + 0.25 * Math.sin(0.4 * t + dz * 9) -
         slideX * 0.3) % cols + cols) % cols);
       const k = 0.5 + 0.5 * dz;
-      this.setCell(c, r, glyphId("."),
-        rgb(64, 84, 112).map((v) => v * k), 4.0);
+      this.setCellRGB(c, r, glyphId("."),
+        64 / 255 * k, 84 / 255 * k, 112 / 255 * k, 4.0);
     }
     for (const [mx, my, mz, mw] of WATER_DOTS.motes) {
       const r = Math.floor(((my * rows - 0.3 * t * (0.4 + mz) +
@@ -1660,8 +1690,8 @@ class ReefView {
         slideX * 0.55) % cols + cols) % cols);
       const tw = Math.sin(t * (1.0 + 2.0 * mz) + mw * 40);
       const k = 0.5 + 0.5 * clamp(tw + 0.4, 0, 1);
-      this.setCell(c, r, glyphId(tw > 0.7 ? "*" : "+"),
-        rgb(70, 118, 160).map((v) => v * k), 1.0);
+      this.setCellRGB(c, r, glyphId(tw > 0.7 ? "*" : "+"),
+        70 / 255 * k, 118 / 255 * k, 160 / 255 * k, 1.0);
     }
 
     /* sand */
@@ -1687,7 +1717,7 @@ class ReefView {
     }
 
     /* coral */
-    const stroke = (x0, y0, x1, y1, col, z) => {
+    const stroke = (x0, y0, x1, y1, cr, cg, cb, z) => {
       const n = Math.floor(Math.max(Math.abs(x1 - x0) / CW,
         Math.abs(y1 - y0) / CH) * 1.6) + 2;
       const g = lineGlyph(x1 - x0, y1 - y0);
@@ -1696,14 +1726,17 @@ class ReefView {
         const c = Math.floor((x0 + (x1 - x0) * fr) / CW);
         const r = Math.floor((y0 + (y1 - y0) * fr) / CH);
         if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
-        this.setCell(c, r, g, col, z);
+        this.setCellRGB(c, r, g, cr, cg, cb, z);
         this.owner[r * cols + c] = BACK;
       }
     };
     for (const [x, y, z, size, tone, seed] of CORALS) {
-      const [bx, by, shrink] = projectWorld([x, y, z]);
+      const pr = projectScalar(x, y, z);
+      const bx = pr[0], by = pr[1], shrink = pr[2];
       if (bx <= -300 || bx >= W + 300) continue;
-      const col = tone.map((v) => v * clamp(0.75 - 0.12 * z, 0.3, 0.7));
+      const toneK = clamp(0.75 - 0.12 * z, 0.3, 0.7);
+      const colR = tone[0] * toneK, colG = tone[1] * toneK;
+      const colB = tone[2] * toneK;
       const { twigs, buds } = coralShape(seed);
       const lean = (h) => 0.06 * Math.sin(W1 * t + 0.7 * seed) *
         clamp(h, 0, Infinity) ** 1.5;
@@ -1712,14 +1745,15 @@ class ReefView {
         const k = 0.55 + 0.1 * (5 - level);
         stroke(bx + sz * (x0 + lean(y0)), by - sz * y0,
                bx + sz * (x1 + lean(y1)), by - sz * y1,
-               col.map((v) => v * k), z);
+               colR * k, colG * k, colB * k, z);
       }
       for (const [budX, budY, round] of buds) {
         const c = Math.floor((bx + sz * (budX + lean(budY))) / CW);
         const r = Math.floor((by - sz * budY) / CH);
         if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
-        this.setCell(c, r, glyphId(round ? "o" : "*"),
-          col.map((v) => Math.min(v * 1.5, 1)), z);
+        this.setCellRGB(c, r, glyphId(round ? "o" : "*"),
+          Math.min(colR * 1.5, 1), Math.min(colG * 1.5, 1),
+          Math.min(colB * 1.5, 1), z);
         this.owner[r * cols + c] = BACK;
       }
     }
@@ -1805,7 +1839,8 @@ class ReefView {
       const n = Math.hypot(...v); return v.map((x) => x / n);
     })();
     const localTmp = [0, 0, 0];
-    const swayS = new Float32Array(132);
+    if (!this._swayS) this._swayS = new Float32Array(132);
+    const swayS = this._swayS;
     for (let i = 0; i < 132; i++) swayS[i] = sway(i / 131, t);
     for (const pt of BODY_PTS) {
       localTmp[0] = pt.s - 0.45; localTmp[1] = pt.y;
@@ -1876,7 +1911,9 @@ class ReefView {
       const finAt = (c, r) => c >= 0 && c < cols && r >= 0 && r < rows &&
         this.owner[r * cols + c] === FIN;
       const dice = mulberry(Math.floor(t * 3) + 1);
-      const edge = new Int16Array(cols * rows).fill(-1);
+      if (!this._edge || this._edge.length !== cols * rows)
+        this._edge = new Int16Array(cols * rows);
+      const edge = this._edge.fill(-1);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           if (!solid(c, r)) continue;
@@ -1924,24 +1961,26 @@ class ReefView {
           const j0 = Math.min(Math.floor(fine), NODES - 2);
           const fr = fine - j0;
           const o0 = (i * NODES + j0) * 3, o1 = o0 + 3;
-          const p = [0, 1, 2].map((k) =>
-            anem.x[o0 + k] * (1 - fr) + anem.x[o1 + k] * fr);
+          const px = anem.x[o0] * (1 - fr) + anem.x[o1] * fr;
+          const py = anem.x[o0 + 1] * (1 - fr) + anem.x[o1 + 1] * fr;
+          const pz = anem.x[o0 + 2] * (1 - fr) + anem.x[o1 + 2] * fr;
           const glow = anem.glow[i * NODES + j0] * (1 - fr) +
             anem.glow[i * NODES + j0 + 1] * fr;
           const cap = Math.sqrt(clamp(1 - ((u - 0.90) / 0.10) ** 2, 0, 1));
           const thick = u > 0.90 ? (ARM_R + 0.006) * cap + 0.004
             : ARM_R + 0.008 - 0.014 * u +
               0.012 * Math.exp(-(((u - 0.86) / 0.08) ** 2));
-          const vp = view(p);
-          const [sx, sy, shrink] = project(vp);
+          const pr = projectScalar(px, py, pz);
+          const sx = pr[0], sy = pr[1], shrink = pr[2], vz = pr[3];
           const rad = Math.max(thick * shrink, 1);
           const c0 = Math.max(0, Math.floor((sx - rad) / CW));
           const c1 = Math.min(cols - 1, Math.floor((sx + rad) / CW));
           const r0 = Math.max(0, Math.floor((sy - rad) / CH));
           const r1 = Math.min(rows - 1, Math.floor((sy + rad) / CH));
           const tipness = ease((u - 0.30) / 0.62);
-          const tone = STEM.map((s2, k) =>
-            (s2 * (1 - tipness) + TIP[k] * tipness) * depth);
+          const toneR = (STEM[0] * (1 - tipness) + TIP[0] * tipness) * depth;
+          const toneG = (STEM[1] * (1 - tipness) + TIP[1] * tipness) * depth;
+          const toneB = (STEM[2] * (1 - tipness) + TIP[2] * tipness) * depth;
           const shine = glow * (0.55 + 0.45 * depth) * (0.25 + 0.75 * tipness);
           for (let r = r0; r <= r1; r++) {
             for (let c = c0; c <= c1; c++) {
@@ -1950,7 +1989,7 @@ class ReefView {
               if (d2 >= 1.0) continue;
               const d = Math.sqrt(d2);
               const idx = r * cols + c;
-              if (vp[2] >= this.zbuf[idx]) continue;
+              if (vz >= this.zbuf[idx]) continue;
               const lit = clamp(0.5 - 0.5 * (ox * 0.8 + oy * 0.6) /
                 Math.max(rad, 1), 0, 1);
               const rim = d > 0.70;
@@ -1963,14 +2002,13 @@ class ReefView {
               const k = rim
                 ? (0.50 + 0.38 * lit + 0.22 * tipness) * (broken ? 1.0 : 0.45)
                 : 0.16 + 0.26 * lit + 0.5 * tipness ** 2;
-              const col = tone.map((v2, kk) => clamp(
-                v2 * k + GLOW_INK[kk] * shine * (rim ? 0.62 : 0.34), 0, 1));
+              const shineK = shine * (rim ? 0.62 : 0.34);
               this.chars[idx] = g;
-              this.ink[idx * 3] = col[0];
-              this.ink[idx * 3 + 1] = col[1];
-              this.ink[idx * 3 + 2] = col[2];
-              this.zbuf[idx] = vp[2];
-              this.dmap[idx] = vp[2];
+              this.ink[idx * 3] = clamp(toneR * k + GLOW_INK[0] * shineK, 0, 1);
+              this.ink[idx * 3 + 1] = clamp(toneG * k + GLOW_INK[1] * shineK, 0, 1);
+              this.ink[idx * 3 + 2] = clamp(toneB * k + GLOW_INK[2] * shineK, 0, 1);
+              this.zbuf[idx] = vz;
+              this.dmap[idx] = vz;
             }
           }
         }
@@ -2115,22 +2153,29 @@ class ReefView {
 
     /* the minnow school, drawn into the same grid */
     {
-      const zbuf = new Float32Array(cols * rows).fill(99);
+      if (!this._mzbuf || this._mzbuf.length !== cols * rows)
+        this._mzbuf = new Float32Array(cols * rows);
+      const zbuf = this._mzbuf.fill(99);
       const fishSorted = [...sim.school.fish].sort((a2, b2) => b2.p[2] - a2.p[2]);
       for (const mf of fishSorted) {
-        const dir = [Math.cos(mf.a) * 0.14, Math.sin(mf.th) * 0.14,
-                     Math.sin(mf.a) * 0.14];
-        const nose = mf.p.map((p, k) => p + dir[k]);
-        const tail = mf.p.map((p, k) => p - dir[k]);
-        const [tx, ty] = projectWorld(tail);
-        const [nx, ny] = projectWorld(nose);
+        const dirX = Math.cos(mf.a) * 0.14, dirY = Math.sin(mf.th) * 0.14;
+        const dirZ = Math.sin(mf.a) * 0.14;
+        const noseX = mf.p[0] + dirX, noseY = mf.p[1] + dirY;
+        const noseZ = mf.p[2] + dirZ;
+        const tailX = mf.p[0] - dirX, tailY = mf.p[1] - dirY;
+        const tailZ = mf.p[2] - dirZ;
+        let pr = projectScalar(tailX, tailY, tailZ);
+        const tx = pr[0], ty = pr[1];
+        pr = projectScalar(noseX, noseY, noseZ);
+        const nx = pr[0], ny = pr[1];
         const n = Math.max(7, Math.floor(Math.hypot(nx - tx, ny - ty) / 9));
         const facingRight = nx - tx >= 0;
-        const z = view(mf.p)[2];
+        const z = projectScalar(mf.p[0], mf.p[1], mf.p[2])[3];
         for (let i = 0; i <= n; i++) {
           const fr = i / n;
-          const p = tail.map((v2, k) => v2 + (nose[k] - v2) * fr);
-          const [sx, sy] = projectWorld(p);
+          pr = projectScalar(tailX + (noseX - tailX) * fr,
+            tailY + (noseY - tailY) * fr, tailZ + (noseZ - tailZ) * fr);
+          const sx = pr[0], sy = pr[1];
           const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
           let glyph, col;
           if (fr < 0.08) {
@@ -2144,7 +2189,10 @@ class ReefView {
           }
           /* depth tone: far minnows darker and softer */
           const soft = clamp((z - DEPTH_NEAR) / (DEPTH_FAR - DEPTH_NEAR), 0, 1);
-          const toned = col.map((v2) => clamp(v2 * (1 - DEPTH_DARK * soft), 0, 1));
+          const toneK = 1 - DEPTH_DARK * soft;
+          const tonedR = clamp(col[0] * toneK, 0, 1);
+          const tonedG = clamp(col[1] * toneK, 0, 1);
+          const tonedB = clamp(col[2] * toneK, 0, 1);
           const g = soft > 0.5 ? SOFT_G[glyphId(glyph)] : glyphId(glyph);
           for (const rr of [r, r + 1]) {
             if (c < 0 || c >= cols || rr < 0 || rr >= rows) continue;
@@ -2152,9 +2200,9 @@ class ReefView {
             if (z >= zbuf[idx]) continue;
             if (!BG_GLYPHS.has(this.chars[idx])) continue;
             this.chars[idx] = g;
-            this.ink[idx * 3] = toned[0];
-            this.ink[idx * 3 + 1] = toned[1];
-            this.ink[idx * 3 + 2] = toned[2];
+            this.ink[idx * 3] = tonedR;
+            this.ink[idx * 3 + 1] = tonedG;
+            this.ink[idx * 3 + 2] = tonedB;
             zbuf[idx] = z;
             this.dmap[idx] = z;
           }
@@ -2200,12 +2248,127 @@ class ReefView {
 }
 
 /* ---- the glass renderer ----------------------------------------------
-   Paints the (chars, ink) grid on canvas: crisp glyphs over near/far
-   blurred copies of themselves. Dirty cells only; glow shrinks with
-   zoom so letters stay crisp zoomed out. The fps counter is measured
-   from real animation frames — what it says is what you get. */
+   Featherweight, like the native shell: ONE WebGL glyph-atlas draw
+   for every lit cell (instanced quads, colour per cell), glow from
+   the same instances drawn grown + additive — no canvas filter blur,
+   no per-cell fillText, no full-screen resample of a glyph layer.
+   Cells land on integer device pixels at 100% so letters stay crisp
+   instead of crawling. Canvas2D dirty-cell paint remains as the
+   fallback where WebGL2 is unavailable, also filter-free: glow is
+   the quarter-size layer scaled back up (bilinear does the blur).
+   The fps counter is measured from real animation frames. */
 const scene = document.getElementById("scene");
-const ctx = scene.getContext("2d", { willReadFrequently: false });
+const forceCanvas = new URLSearchParams(location.search)
+  .get("renderer") === "canvas";
+const gl = !forceCanvas && window.WebGL2RenderingContext
+  ? scene.getContext("webgl2", { alpha: true, antialias: false,
+      depth: false, stencil: false, powerPreference: "low-power" })
+  : null;
+const ctx = gl ? null : scene.getContext("2d",
+  { willReadFrequently: false, desynchronized: true });
+
+/* glyph atlas: every printable glyph once, white, supersampled;
+   mipmaps keep zoomed-out letters clean instead of shimmering */
+const ATLAS_COLS = 16, ATLAS_ROWS = 6, ATLAS_CW = 32, ATLAS_CH = 48;
+const ATLAS_PAD_X = 3, ATLAS_PAD_Y = 4; /* stops neighbour bleed */
+let glProg = null, glAtlas = null, glInstBuf = null, glVao = null;
+const glUniforms = {};
+let instData = new Float32Array(4096 * 7);
+if (gl) {
+  const vs = `#version 300 es
+    layout(location=0) in vec2 aCorner;
+    layout(location=1) in vec4 aCell;
+    layout(location=2) in vec3 aColor;
+    uniform vec2 uRes, uOrigin, uCell;
+    uniform float uGrow;
+    out vec2 vUv; out vec3 vColor;
+    void main() {
+      vec2 centre = uOrigin + (aCell.xy + 0.5) * uCell;
+      vec2 pos = centre + (aCorner - 0.5) * uCell * uGrow;
+      vec2 clip = pos / uRes * 2.0 - 1.0;
+      gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+      vec2 cell = vec2(mod(aCell.z, ${ATLAS_COLS}.0),
+                       floor(aCell.z / ${ATLAS_COLS}.0));
+      vec2 cellPx = vec2(${ATLAS_CW + ATLAS_PAD_X * 2}.0,
+                         ${ATLAS_CH + ATLAS_PAD_Y * 2}.0);
+      vUv = (cell * cellPx + vec2(${ATLAS_PAD_X}.0, ${ATLAS_PAD_Y}.0) +
+             aCorner * vec2(${ATLAS_CW}.0, ${ATLAS_CH}.0)) /
+            (cellPx * vec2(${ATLAS_COLS}.0, ${ATLAS_ROWS}.0));
+      vColor = aColor;
+    }`;
+  const fs = `#version 300 es
+    precision mediump float;
+    in vec2 vUv; in vec3 vColor;
+    uniform sampler2D uAtlas;
+    uniform float uAlpha, uLod;
+    out vec4 o;
+    void main() {
+      /* glow passes sample a high mip: a soft halo, not a big
+         sharp ghost copy of the glyph */
+      float a = textureLod(uAtlas, vUv, uLod).a * uAlpha;
+      o = vec4(vColor * a, a);
+    }`;
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+  };
+  const vsh = compile(gl.VERTEX_SHADER, vs);
+  const fsh = compile(gl.FRAGMENT_SHADER, fs);
+  if (vsh && fsh) {
+    glProg = gl.createProgram();
+    gl.attachShader(glProg, vsh); gl.attachShader(glProg, fsh);
+    gl.linkProgram(glProg);
+    if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) glProg = null;
+  }
+  if (glProg) {
+    const atlas = document.createElement("canvas");
+    atlas.width = ATLAS_COLS * (ATLAS_CW + ATLAS_PAD_X * 2);
+    atlas.height = ATLAS_ROWS * (ATLAS_CH + ATLAS_PAD_Y * 2);
+    const actx = atlas.getContext("2d");
+    actx.font = '53px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+    actx.textBaseline = "alphabetic";
+    actx.fillStyle = "#fff";
+    for (let g = 1; g < 95; g++) {
+      const cx = (g % ATLAS_COLS) * (ATLAS_CW + ATLAS_PAD_X * 2);
+      const cy = Math.floor(g / ATLAS_COLS) * (ATLAS_CH + ATLAS_PAD_Y * 2);
+      actx.fillText(String.fromCharCode(g + 32),
+        cx + ATLAS_PAD_X, cy + ATLAS_PAD_Y + 40);
+    }
+    glAtlas = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, glAtlas);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
+      gl.UNSIGNED_BYTE, atlas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER,
+      gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    glVao = gl.createVertexArray();
+    gl.bindVertexArray(glVao);
+    const quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    glInstBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, glInstBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, instData.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 28, 16);
+    gl.vertexAttribDivisor(2, 1);
+    gl.useProgram(glProg);
+    gl.uniform1i(gl.getUniformLocation(glProg, "uAtlas"), 0);
+    for (const name of ["uRes", "uOrigin", "uCell", "uGrow", "uAlpha", "uLod"])
+      glUniforms[name] = gl.getUniformLocation(glProg, name);
+  }
+}
+const rendererName = glProg ? "webgl-atlas" : "canvas2d";
 const glyphLayer = document.createElement("canvas");
 const gtx = glyphLayer.getContext("2d",
   { willReadFrequently: false, desynchronized: true });
@@ -2270,13 +2433,89 @@ function gridSize() {
   const w = Math.max(1, wrapEl.clientWidth);
   const h = Math.max(1, wrapEl.clientHeight);
   if (w / h > 1.15) {
-    return { cols: clamp(Math.round(w / CW), 90, 220),
-             rows: clamp(Math.round(h / CH), 36, 80), wide: true };
+    /* floor, not round: the grid fits the wrap at exact 1:1 cells,
+       no fractional resample shimmer across the whole scene */
+    return { cols: clamp(Math.floor(w / CW), 90, 220),
+             rows: clamp(Math.floor(h / CH), 36, 80), wide: true };
   }
-  return { cols: 90, rows: ui.code ? 72 : 106, wide: false };
+  /* portrait: derive the grid from the actual width — 90 columns
+     squeezed into a 390px phone was 4px mush. ~6.5px cells keep
+     the same framing with letters you can actually read. */
+  const cols = clamp(Math.round(w / 6.5), 48, 90);
+  const rows = clamp(Math.floor(h * cols / (w * 1.5)), 48, 106);
+  return { cols, rows, wide: false };
+}
+
+function paintGL(frame) {
+  const rows = view.rows, cols = view.cols;
+  const viewW = Math.max(1, wrapEl.clientWidth);
+  const viewH = Math.max(1, wrapEl.clientHeight);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const backW = Math.round(viewW * dpr), backH = Math.round(viewH * dpr);
+  if (scene.width !== backW || scene.height !== backH) {
+    scene.width = backW; scene.height = backH;
+  }
+  gl.viewport(0, 0, backW, backH);
+  const fit0 = Math.min(viewW / (cols * CW), viewH / (rows * CH));
+  const fit = fit0 > 0.85 && fit0 < 1.2 ? 1 : fit0;
+  const cellW = CW * fit * dpr, cellH = CH * fit * dpr;
+  const originX = Math.round((backW - cols * cellW) / 2);
+  const originY = Math.round((backH - rows * cellH) / 2);
+  /* one instance per lit cell: c, r, glyph, pad, ink rgb */
+  let n = 0;
+  const need = rows * cols * 7;
+  if (instData.length < need) {
+    instData = new Float32Array(need);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glInstBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, instData.byteLength, gl.DYNAMIC_DRAW);
+  }
+  for (let r = 0; r < rows; r++) {
+    const rowBase = r * cols;
+    for (let c = 0; c < cols; c++) {
+      const i = rowBase + c, g = view.chars[i];
+      if (!g) continue;
+      const o = n * 7, i3 = i * 3;
+      instData[o] = c; instData[o + 1] = r; instData[o + 2] = g;
+      instData[o + 3] = 0;
+      instData[o + 4] = clamp(view.ink[i3], 0, 1);
+      instData[o + 5] = clamp(view.ink[i3 + 1], 0, 1);
+      instData[o + 6] = clamp(view.ink[i3 + 2], 0, 1);
+      n++;
+    }
+  }
+  gl.bindVertexArray(glVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, glInstBuf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, n * 7));
+  gl.useProgram(glProg);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, glAtlas);
+  gl.uniform2f(glUniforms.uRes, backW, backH);
+  gl.uniform2f(glUniforms.uOrigin, originX, originY);
+  gl.uniform2f(glUniforms.uCell, cellW, cellH);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  const gs = Math.min(1, frame.zoomEff * Math.max(0.45, fit));
+  const pass = (grow, alpha, lod, additive) => {
+    gl.uniform1f(glUniforms.uGrow, grow);
+    gl.uniform1f(glUniforms.uAlpha, alpha);
+    gl.uniform1f(glUniforms.uLod, lod);
+    gl.blendFunc(gl.ONE, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+  };
+  /* adaptive: on a struggling GPU/software GL, glow goes first —
+     crisp glyphs at speed beat a halo at a crawl */
+  if (gs > 0.2 && frameMsMeasured < 34) {
+    pass(2.0, 0.16 * gs, 3.0, true);   /* far halo, mip-soft */
+    pass(1.45, 0.26 * gs, 2.0, true);  /* near glow */
+  }
+  pass(1, 1, 0, false);              /* crisp glyphs */
+  if (gs < 1) pass(1, (1 - gs) * 0.4, 0, false);
+  gl.disable(gl.BLEND);
 }
 
 function paint(frame) {
+  if (glProg) { paintGL(frame); return; }
   const rows = view.rows, cols = view.cols;
   const height = rows * CH;
   let fullRedraw = prevChars === null || prevRows !== rows || prevCols !== cols;
@@ -2294,9 +2533,11 @@ function paint(frame) {
     fullRedraw = true;
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const fit = Math.min(viewW / (cols * CW), viewH / height);
+  const fit0 = Math.min(viewW / (cols * CW), viewH / height);
+  const fit = fit0 > 0.85 && fit0 < 1.2 ? 1 : fit0;
   const drawW = cols * CW * fit, drawH = height * fit;
-  const drawX = (viewW - drawW) / 2, drawY = (viewH - drawH) / 2;
+  const drawX = Math.round((viewW - drawW) / 2);
+  const drawY = Math.round((viewH - drawH) / 2);
   if (fullRedraw) {
     prevChars = new Uint8Array(rows * cols);
     prevInk = new Uint8Array(rows * cols * 3);
@@ -2311,10 +2552,10 @@ function paint(frame) {
     for (let c = 0; c < cols; c++) {
       const i = rowBase + c, i3 = i * 3;
       const g = view.chars[i] || 0;
-      /* ink quantized to steps of 8: invisible, far fewer repaints */
-      const ir = Math.round(clamp(view.ink[i3], 0, 1) * 31) * 8;
-      const ig = Math.round(clamp(view.ink[i3 + 1], 0, 1) * 31) * 8;
-      const ib = Math.round(clamp(view.ink[i3 + 2], 0, 1) * 31) * 8;
+      /* ink quantized to 16 steps: invisible, far fewer repaints */
+      const ir = Math.round(clamp(view.ink[i3], 0, 1) * 15) * 17;
+      const ig = Math.round(clamp(view.ink[i3 + 1], 0, 1) * 15) * 17;
+      const ib = Math.round(clamp(view.ink[i3 + 2], 0, 1) * 15) * 17;
       if (!fullRedraw && prevChars[i] === g &&
           prevInk[i3] === ir && prevInk[i3 + 1] === ig &&
           prevInk[i3 + 2] === ib)
@@ -2332,7 +2573,6 @@ function paint(frame) {
     }
   }
   ctx.globalCompositeOperation = "source-over";
-  ctx.filter = "none";
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, viewW, viewH);
   const eff = frame.zoomEff;
@@ -2345,16 +2585,15 @@ function paint(frame) {
   glowCtx.globalCompositeOperation = "source-over";
   glowCtx.clearRect(0, 0, glowW, glowH);
   glowCtx.drawImage(glyphLayer, 0, 0, glowW, glowH);
+  /* NO ctx.filter blur: two full-screen filtered draws were the
+     clunk. Scaling the quarter-size copy back up is the blur. */
   ctx.globalCompositeOperation = "lighter";
-  try {
-    ctx.filter = `blur(${(3.5 * gs).toFixed(2)}px)`;
-    ctx.globalAlpha = 0.5 * (0.35 + 0.65 * gs);
-    ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
-    ctx.filter = `blur(${(11 * gs).toFixed(2)}px)`;
-    ctx.globalAlpha = 0.35 * gs;
-    ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
-  } catch (e) { /* older browser without canvas filter: crisp only */ }
-  ctx.filter = "none";
+  ctx.globalAlpha = 0.42 * (0.35 + 0.65 * gs);
+  ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
+  ctx.globalAlpha = 0.22 * gs;
+  const halo = Math.round(10 * gs);
+  ctx.drawImage(glowLayer, drawX - halo, drawY - halo,
+    drawW + halo * 2, drawH + halo * 2);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(glyphLayer, drawX, drawY, drawW, drawH);
@@ -2425,7 +2664,8 @@ function syncUi(frame) {
 }
 
 const timings = { simMs: 0, gridMs: 0, paintMs: 0 };
-function renderOnce() {
+let lastSyncMs = 0;
+function renderOnce(forceSync) {
   const size = gridSize();
   view.setGrid(size.cols, size.rows, size.wide);
   const t0 = performance.now();
@@ -2436,34 +2676,39 @@ function renderOnce() {
   timings.gridMs = timings.gridMs * 0.9 + (t1 - t0) * 0.1;
   timings.paintMs = timings.paintMs * 0.9 + (t2 - t1) * 0.1;
   updatePanel();
-  syncUi(frame);
+  /* DOM text/class churn every frame forces style work against a
+     live canvas; 5 Hz is plenty for counters and button states */
+  if (forceSync || t2 - lastSyncMs > 200) {
+    lastSyncMs = t2;
+    syncUi(frame);
+  }
   return frame;
 }
 
 /* controls */
 cameraBtns.forEach((b) => b.addEventListener("click", () => {
-  ui.camera = b.dataset.camera; saveSettings(); renderOnce();
+  ui.camera = b.dataset.camera; saveSettings(); renderOnce(true);
 }));
 codeBtn.addEventListener("click", () => {
-  ui.code = !ui.code; panelSection = -1; saveSettings(); renderOnce();
+  ui.code = !ui.code; panelSection = -1; saveSettings(); renderOnce(true);
 });
-pauseBtn.addEventListener("click", () => { ui.paused = !ui.paused; renderOnce(); });
+pauseBtn.addEventListener("click", () => { ui.paused = !ui.paused; renderOnce(true); });
 document.getElementById("btn-minnow-plus").addEventListener("click", () => {
   if (sim.school.fish.length < 30) sim.school.addFish(1);
-  ui.minnows = sim.school.fish.length; saveSettings(); renderOnce();
+  ui.minnows = sim.school.fish.length; saveSettings(); renderOnce(true);
 });
 document.getElementById("btn-minnow-minus").addEventListener("click", () => {
   if (sim.school.fish.length > 0) sim.school.removeFish(1);
-  ui.minnows = sim.school.fish.length; saveSettings(); renderOnce();
+  ui.minnows = sim.school.fish.length; saveSettings(); renderOnce(true);
 });
 zoomInBtn.addEventListener("click", () => {
-  ui.zoom = clamp(ui.zoom * 1.25, 0.4, 3.0); saveSettings(); renderOnce();
+  ui.zoom = clamp(ui.zoom * 1.25, 0.4, 3.0); saveSettings(); renderOnce(true);
 });
 zoomOutBtn.addEventListener("click", () => {
-  ui.zoom = clamp(ui.zoom / 1.25, 0.4, 3.0); saveSettings(); renderOnce();
+  ui.zoom = clamp(ui.zoom / 1.25, 0.4, 3.0); saveSettings(); renderOnce(true);
 });
 zoomEl.addEventListener("click", () => {
-  ui.zoom = 1; saveSettings(); renderOnce();
+  ui.zoom = 1; saveSettings(); renderOnce(true);
 });
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -2473,10 +2718,10 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "0") zoomEl.click();
   else if (e.key === "1" || e.key === "2" || e.key === "3") {
     ui.camera = ["clownfish", "minnows", "full"][Number(e.key) - 1];
-    saveSettings(); renderOnce();
+    saveSettings(); renderOnce(true);
   } else if (e.key === " ") {
     e.preventDefault();
-    ui.paused = !ui.paused; renderOnce();
+    ui.paused = !ui.paused; renderOnce(true);
   } else if (k === "c") codeBtn.click();
   else if (k === "t") toggleTheme();
   else if (k === "f") toggleFullscreen();
@@ -2556,8 +2801,25 @@ document.addEventListener("visibilitychange", () => {
    Backlog is dropped, never queued — under load the reef slows
    honestly and the fps counter says so. */
 let lastNow = performance.now(), accumulator = 0, fpsWindow = [];
+const loopStartMs = lastNow;
 function loop(now) {
   requestAnimationFrame(loop);
+  /* software WebGL (no GPU) can be slower than canvas2d: if the
+     atlas renderer is crawling after a fair trial, reload once
+     into the canvas renderer instead of clunking forever */
+  if (glProg && !ui.paused && !document.hidden &&
+      now - loopStartMs > 5000 && fpsWindow.length >= 30 &&
+      fpsMeasured > 0 && fpsMeasured < 12) {
+    try {
+      if (!sessionStorage.getItem("reef-canvas-fallback")) {
+        sessionStorage.setItem("reef-canvas-fallback", "1");
+        const url = new URL(location.href);
+        url.searchParams.set("renderer", "canvas");
+        location.replace(url);
+        return;
+      }
+    } catch (e) { /* private mode: stay on WebGL */ }
+  }
   const dtMs = now - lastNow;
   lastNow = now;
   if (dtMs > 0 && dtMs < 1000) {
@@ -2571,7 +2833,9 @@ function loop(now) {
     accumulator += Math.min(dtMs / 1000, 0.1);
     let steps = 0;
     const simT0 = performance.now();
-    while (accumulator >= STEP && steps < 4) {
+    /* cap 2 like the native shell: a slow frame drops backlog
+       instead of spiralling into ever more sim work per paint */
+    while (accumulator >= STEP && steps < 2) {
       sim.step(STEP);
       accumulator -= STEP;
       steps++;
@@ -2579,7 +2843,7 @@ function loop(now) {
     if (steps)
       timings.simMs = timings.simMs * 0.9 +
         (performance.now() - simT0) / steps * 0.1;
-    if (steps === 4) accumulator = 0;
+    if (steps === 2) accumulator = 0;
     store.data.life.age = sim.life.base + sim.time;
     store.mark();
     store.save(now / 1000, false);
@@ -2594,7 +2858,7 @@ requestAnimationFrame(loop);
 
 /* a handle for checking the reef from the console */
 window.TheReefCode = {
-  sim, view, ui, timings,
+  sim, view, ui, timings, renderer: rendererName,
   get fps() { return fpsMeasured; },
   get frameMs() { return frameMsMeasured; },
   state: () => sim.state(),
