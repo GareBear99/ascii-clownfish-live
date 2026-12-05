@@ -1757,15 +1757,15 @@ const QUALITY_TIERS = [
     dpr: 2.00, anem: 18, fpsCap: 0,  shaft: true,
     moteStride: 1, sandStride: 1 },
   { name: "balanced", grid: 0.90, stride: 1, glowScale: 0.45,
-    glowMinInk: 0.90, wideMaxCols: 160, wideMaxRows: 64,
+    glowMinInk: 0.55, wideMaxCols: 160, wideMaxRows: 64,
     dpr: 1.50, anem: 14, fpsCap: 0,  shaft: true,
     moteStride: 1, sandStride: 1 },
   { name: "low",      grid: 0.80, stride: 2, glowScale: 0,
-    glowMinInk: 99, wideMaxCols: 120, wideMaxRows: 54,
+    glowMinInk: 0.55, wideMaxCols: 120, wideMaxRows: 54,
     dpr: 1.25, anem: 10, fpsCap: 30, shaft: true,
     moteStride: 2, sandStride: 2 },
   { name: "potato",   grid: 0.70, stride: 2, glowScale: 0,
-    glowMinInk: 99, wideMaxCols: 96, wideMaxRows: 44,
+    glowMinInk: 0.55, wideMaxCols: 96, wideMaxRows: 44,
     dpr: 1.00, anem: 8,  fpsCap: 24, shaft: false,
     moteStride: 2, sandStride: 2 },
 ];
@@ -1840,7 +1840,7 @@ class ReefView {
     }
   }
 
-  frame(sim, cameraName, userZoom) {
+  frame(sim, cameraName, userZoom, codeOn) {
     const t = sim.time, rows = this.rows, cols = this.cols, q = this.q;
     const chars = this.chars, ink = this.ink, owner = this.owner;
     const zbuf = this.zbuf, dmap = this.dmap;
@@ -2729,8 +2729,11 @@ class ReefView {
                rgb(220, 180, 90), REEF_HUD],
       };
     }
-    for (let r = 0; r < 4 && r < rows; r++)
-      this.textRow(r, this._hud.lines[r], this._hud.cols[r]);
+    /* native draws the HUD rows only when the code panel is on;
+       code-off web was wearing a big HUD the local build lacks */
+    if (codeOn)
+      for (let r = 0; r < 4 && r < rows; r++)
+        this.textRow(r, this._hud.lines[r], this._hud.cols[r]);
     let topAfter = 0;
     for (let i = 0; i < topCells; i++) if (chars[i]) topAfter++;
     charsCount += topAfter - topCount;
@@ -2760,8 +2763,8 @@ const ctx = gl ? null : scene.getContext("2d",
 
 /* glyph atlas: every printable glyph once, white, supersampled;
    mipmaps keep zoomed-out letters clean instead of shimmering */
-const ATLAS_COLS = 16, ATLAS_ROWS = 6, ATLAS_CW = 24, ATLAS_CH = 36;
-const ATLAS_PAD_X = 2, ATLAS_PAD_Y = 2; /* stops neighbour bleed */
+const ATLAS_COLS = 16, ATLAS_ROWS = 6, ATLAS_CW = 12, ATLAS_CH = 18;
+const ATLAS_PAD_X = 0, ATLAS_PAD_Y = 0; /* native atlas has no pad */
 let glProg = null, glAtlas = null, glInstBuf = null, glVao = null;
 const glUniforms = {};
 let instData = new Float32Array(4096 * 7);
@@ -3061,11 +3064,12 @@ function nativeAtlasCanvas() {
         const cy = Math.floor(g / ATLAS_COLS) *
           (ATLAS_CH + ATLAS_PAD_Y * 2) + ATLAS_PAD_Y +
           Math.floor(py * ATLAS_CH / 18);
-        for (let by = 0; by < 2; by++) for (let bx = 0; bx < 2; bx++) {
-          const o = ((cy + by) * c.width + cx + bx) * 4;
-          img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
-          img.data[o + 3] = Math.max(img.data[o + 3], a);
-        }
+        /* 1:1 native pixels. The old 2x2 block write was for the
+           24x36 upscale; at 12x18 it smeared every glyph into its
+           neighbours and letters rendered as dotted halftone. */
+        const o = (cy * c.width + cx) * 4;
+        img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
+        img.data[o + 3] = a;
       }
   x.putImageData(img, 0, 0);
   return c;
@@ -3123,9 +3127,11 @@ if (gl) {
     gl.bindTexture(gl.TEXTURE_2D, glAtlas);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
       gl.UNSIGNED_BYTE, atlas);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    /* NO mipmaps: native GL uses plain LINEAR min/mag on the 12x18
+       atlas. Mip-averaging the upscaled atlas made web letters
+       thick and soft where native letters stay thin. */
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER,
-      gl.LINEAR_MIPMAP_LINEAR);
+      gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -3186,12 +3192,17 @@ function setText(el, value) {
 function setActive(el, on) { el.classList.toggle("active", Boolean(on)); }
 
 const settings = store.data.settings;
+const urlParams = new URLSearchParams(location.search);
 const ui = {
-  camera: ["clownfish", "minnows", "full"].includes(settings.camera)
-    ? settings.camera : "minnows",
+  /* native default camera is clownfish (shell.c app_init) */
+  camera: ["clownfish", "minnows", "full"].includes(urlParams.get("camera"))
+    ? urlParams.get("camera")
+    : ["clownfish", "minnows", "full"].includes(settings.camera)
+      ? settings.camera : "clownfish",
   zoom: clamp(Number(settings.zoom) || 1, 0.4, 3.0),
-  code: settings.code === true, /* code panel DEFAULT OFF */
-  paused: false,
+  code: urlParams.has("code") ? urlParams.get("code") === "1"
+    : settings.code === true, /* code panel DEFAULT OFF */
+  paused: urlParams.has("t"),
   minnows: clamp(Math.round(settings.minnows ?? 7), 0, 30),
 };
 if (window.matchMedia &&
@@ -3209,7 +3220,16 @@ function saveSettings() {
   store.save(performance.now() / 1000, true);
 }
 
-const sim = new ReefSim((Math.random() * 1e9) >>> 0, ui.minnows);
+/* native seed is fixed 7 every launch (main_mac/linux/headless);
+   a random web seed made it a different reef from the local build.
+   ?seed=N overrides; ?t=SECONDS pre-rolls the fixed 1/60 clock and
+   pauses there, for frame-for-frame checks against native. */
+const seedParam = Number(urlParams.get("seed"));
+const sim = new ReefSim(Number.isFinite(seedParam) && urlParams.has("seed")
+  ? seedParam >>> 0 : 7, ui.minnows);
+const tParam = Number(urlParams.get("t"));
+if (urlParams.has("t") && Number.isFinite(tParam) && tParam > 0)
+  for (let i = 0, n = Math.round(tParam / STEP); i < n; i++) sim.step(STEP);
 const view = new ReefView();
 let prevChars = null, prevInk = null, prevRows = 0, prevCols = 0;
 let fpsMeasured = 0, frameMsMeasured = 0;
@@ -3288,45 +3308,42 @@ function adaptQuality(now) {
   if (headroom) {
     if (!quality.headroomSince) quality.headroomSince = now;
   } else quality.headroomSince = 0;
+  /* slow hysteresis: tier walks resize the glyph grid, and a
+     grid that changes every few seconds reads as the picture
+     flashing even with glow fixed. Down only on sustained
+     struggle, up only on long headroom, never twice in 8 s. */
   if (quality.strugglingSince &&
-      now - quality.strugglingSince > 600 &&
-      now - quality.lastChangeMs > 1200 &&
+      now - quality.strugglingSince > 2500 &&
+      now - quality.lastChangeMs > 8000 &&
       quality.tier < QUALITY_TIERS.length - 1)
     setTier(quality.tier + 1, now);
   else if (quality.headroomSince &&
-           now - quality.headroomSince > 4000 &&
-           now - quality.lastChangeMs > 4000 && quality.tier > 0)
+           now - quality.headroomSince > 15000 &&
+           now - quality.lastChangeMs > 8000 && quality.tier > 0)
     setTier(quality.tier - 1, now);
 }
 
 function gridSize() {
-  const w = Math.max(1, wrapEl.clientWidth);
-  const h = Math.max(1, wrapEl.clientHeight);
+  /* NATIVE GRID, ALWAYS. The local build is a 540x1006 portrait
+     window: 90x72 glyphs with code, 90x106 without, quality tiers
+     shrink both together. The web wide grid (133x43 at 1600x900)
+     was a different picture entirely: cells ~12px instead of
+     ~5.3px (the chunky B/0 blocks), a wide reef crop with dense
+     bright coral down the left, fish framing nothing like local.
+     Fullscreen now scales the native portrait composition up to
+     fill the height, centred on clean black — same grid, same
+     crop, same cell size as the Mac window at the same height. */
   const g = quality.params.grid;
-  if (w / h > 1.15) {
-    /* native parity: wide tiers CAP the grid (220x80 .. 96x44),
-       they never shrink-then-upscale. Shrinking cols/rows by the
-       tier and fitting back up was the chunky B/0 blocks: cells
-       landed 1.4-1.8x native size and the HUD cropped. */
-    return { cols: clamp(Math.floor(w / CW), 64,
-                         quality.params.wideMaxCols),
-             rows: clamp(Math.floor(h / CH), 28,
-                         quality.params.wideMaxRows), wide: true };
-  }
-  /* portrait: derive the grid from the actual width — 90 columns
-     squeezed into a 390px phone was 4px mush. ~6.5px cells keep
-     the same framing with letters you can actually read. */
-  const cols = clamp(Math.round(w / 6.5 * g), 40, 90);
-  const rows = clamp(Math.floor(h * cols / (w * 1.5)), 40, 106);
-  return { cols, rows, wide: false };
+  return { cols: Math.round(90 * g),
+           rows: Math.round((ui.code ? 72 : 106) * g), wide: false };
 }
 
 function paintGL(frame) {
   const rows = view.rows, cols = view.cols;
   const viewW = Math.max(1, wrapEl.clientWidth);
   const viewH = Math.max(1, wrapEl.clientHeight);
-  const dpr = Math.min(quality.params.dpr,
-                       window.devicePixelRatio || 1);
+  const dpr = Math.min(2, window.devicePixelRatio || 1); /* fixed:
+     tier-walk dpr changes resized the backing store = visible flash */
   const backW = Math.round(viewW * dpr), backH = Math.round(viewH * dpr);
   if (scene.width !== backW || scene.height !== backH) {
     scene.width = backW; scene.height = backH;
@@ -3389,14 +3406,18 @@ function paintGL(frame) {
   /* ONE native glow pass: pad 0.55 cell each side, alpha
      0.16*gs*glowScale, thresholded cells only. Two additive
      all-cell passes were thickening every letter. */
-  const glowA = 0.16 * gs * quality.params.glowScale;
+  /* glow alpha is FIXED native strength, not tier-scaled: adaptive
+     tier walks were switching glowScale 1 -> 0.45 -> 0 and back,
+     which read as the whole edge/glow flashing on and off */
+  const glowA = 0.16 * gs;
   if (glowA > 0.01 && gn > 0) {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, glowData.subarray(0, gn * 7));
-    pass(2.1, 1 + 1.1 * CW / CH, glowA, 2.0, false, gn);
+    pass(2.1, 1 + 1.1 * CW / CH, glowA, 0, false, gn);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, n * 7));
   }
-  pass(1, 1, 1, 0, false, n);              /* crisp glyphs */
-  if (gs < 1) pass(1, 1, (1 - gs) * 0.4, 0, false, n);
+  pass(1, 1, 1, 0, false, n);              /* crisp glyphs, once:
+     the old extra alpha pass when gs<1 thickened letters and
+     breathed with camera zoom — native draws crisp exactly once */
   gl.disable(gl.BLEND);
 }
 
@@ -3412,8 +3433,7 @@ function paint(frame) {
   }
   const viewW = Math.max(1, wrapEl.clientWidth);
   const viewH = Math.max(1, wrapEl.clientHeight);
-  const dpr = Math.min(quality.params.dpr, 1.5,
-                       window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   const backW = Math.round(viewW * dpr), backH = Math.round(viewH * dpr);
   if (scene.width !== backW || scene.height !== backH) {
     scene.width = backW; scene.height = backH;
@@ -3474,30 +3494,71 @@ function paint(frame) {
   glowCtx.drawImage(glyphLayer, 0, 0, glowW, glowH);
   /* NO ctx.filter blur: two full-screen filtered draws were the
      clunk. Scaling the quarter-size copy back up is the blur. */
-  if (quality.params.glowScale > 0) {
+  {
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.16 * gs * quality.params.glowScale;
+    ctx.globalAlpha = 0.16 * gs;
     ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
     /* one native-strength halo only */
     ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(glyphLayer, drawX, drawY, drawW, drawH);
-  if (gs < 1) {
-    ctx.globalAlpha = (1 - gs) * 0.55;
-    ctx.drawImage(glyphLayer, drawX, drawY, drawW, drawH);
-    ctx.globalAlpha = 1;
-  }
 }
 
-/* code panel: this very file, opened at the part driving the picture */
-const SECTIONS = ["[swimmer]", "[body]", "[pectorals]", "[anemone]"];
-let sourceLines = null, panelSection = -1;
-fetch("reef.js").then((r) => r.ok ? r.text() : Promise.reject())
-  .then((text) => { sourceLines = text.split("\n"); panelSection = -1; })
-  .catch(() => {
-    sourceLines = SECTIONS.map((s) => `/* ${s} — open reef.js for the code */`);
-  });
+/* code panel: the native shell's curated 12-line sections
+   (shell.c CODE_SECTIONS), not a raw source dump — the panel is
+   part of the picture Gary compares against the local build */
+const CODE_SECTIONS = [
+  ["/* [swimmer] free entity, own memory */",
+   "mode = cruise | to_anemone | rest | hunt",
+   "sees morsel -> decide: hunt or ignore",
+   "want = effort; hz = 0.70 + 1.05*e",
+   "steer heading, thrust vs drag, spin",
+   "choice + why recorded to life file",
+   "favourite rest, food spots remembered",
+   "hunt paid? outcome written back",
+   "ignore_until: not every morsel",
+   "rest in anemone, leave when hungry",
+   "vision: 100deg eye, 7 cogs, nearest",
+   "nothing forced: it chooses"],
+  ["/* [body] procedural 3D clownfish */",
+   "profile half-height/width by s",
+   "orange, white stripes, dark borders",
+   "thin-line fins, never ramp letters",
+   "body bends: wave head to tail",
+   "scatter points, per-cell winner",
+   "depth darkens + softens glyphs",
+   "eye, face, rim light from LIGHT",
+   "tail root 0.53, pectoral beat",
+   "project: camera lazy follow",
+   "zoom multiplies camera base",
+   "chars + ink grid, dirty cells only"],
+  ["/* [pectorals] + minnow school */",
+   "7 minnows, ONE collective bank",
+   "cohesion alignment separation",
+   "skittish: dart from clownfish",
+   "piece: whole school pings nibble",
+   "devour only when all have pinged",
+   "missed it? graze plankton glow",
+   "fed minnows leave plankton alone",
+   "devour + plankton spots -> bank",
+   "hide in coral, startle cooldown",
+   "bank: food plankton safe threats",
+   "school learns together, one unit"],
+  ["/* [anemone] 50 arms x 14 nodes */",
+   "chain nodes on a mound, springs",
+   "current surge + fish wake drag",
+   "no node inside the fish skin",
+   "touch glow runs out to the tip",
+   "plankton motes flash as he rushes",
+   "wake sparks shed behind tail",
+   "beat + curl per arm, seeded dice",
+   "links keep length, root pinned",
+   "glow decay, mote drift + fade",
+   "rest pose from lon/lat/len dice",
+   "native C, float32 arms, 60Hz"],
+];
+let panelSection = -1;
 function updatePanel() {
   document.body.classList.toggle("code-off", !ui.code);
   if (!ui.code) {
@@ -3506,22 +3567,12 @@ function updatePanel() {
   }
   panelEl.classList.remove("hidden");
   const section = sim.section();
-  if (section === panelSection && sourceLines) return;
+  if (section === panelSection) return;
   panelSection = section;
-  if (!sourceLines) {
-    panelEl.textContent = "loading the code…";
-    return;
-  }
-  let start = sourceLines.findIndex((l) => l.includes(SECTIONS[section]));
-  if (start < 0) start = 0;
-  const lines = sourceLines.slice(start, start + 20);
-  panelEl.innerHTML = lines.map((line, j) => {
-    const trimmed = line.trimStart();
-    const cls = j === 0 ? "first"
-      : (trimmed.startsWith("/*") || trimmed.startsWith("*") ||
-         trimmed.startsWith("//")) ? "comment" : "code";
+  panelEl.innerHTML = CODE_SECTIONS[section].map((line, j) => {
+    const cls = line.startsWith("/") ? "first" : "code";
     const esc = line.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    return `<span class="ln">${start + j + 1}</span>` +
+    return `<span class="ln">${j + 1}</span>` +
            `<span class="${cls}">${esc}</span>`;
   }).join("\n");
 }
@@ -3531,14 +3582,18 @@ function syncUi(frame) {
   setText(countEl, `${school.n} minnows`);
   setText(noteEl,
     `tail ${sim.fish.hz.toFixed(1)} Hz   speed ${sim.fish.speed().toFixed(2)}` +
-    `   chars ${frame.charsCount}   fps ${Math.round(fpsMeasured)}`);
+    `   chars ${frame.charsCount}`); /* native note has no fps */
   setText(handleEl, HANDLE);
-  setText(statusEl,
-    `clownfish ${st.clownfish_mode} · minnows ${school.mode} · ` +
+  const statusText =
+    `${st.clownfish_mode} · minnows ${school.mode} · ` +
     `devoured ${school.devoured} · plankton ${school.plankton_total} · ` +
-    `bank ${school.bank.food_spots}/${school.bank.plankton_spots} · ` +
     `${Math.round(fpsMeasured)} fps · ${quality.name}` +
-    (ui.paused ? " · paused" : ""));
+    (ui.paused ? " · paused" : ""); /* native status line */
+  setText(statusEl, statusText);
+  /* native app_status_scale: shrink just enough to fit, never clip */
+  const winW = document.getElementById("window").clientWidth || 540;
+  statusEl.style.fontSize =
+    Math.min(11, (winW - 20) / (statusText.length * 0.6)) + "px";
   cameraBtns.forEach((b) => setActive(b, b.dataset.camera === ui.camera));
   setActive(codeBtn, ui.code);
   setActive(pauseBtn, ui.paused);
@@ -3555,7 +3610,7 @@ function renderOnce(forceSync) {
   const size = gridSize();
   view.setGrid(size.cols, size.rows, size.wide);
   const t0 = performance.now();
-  const frame = view.frame(sim, ui.camera, ui.zoom);
+  const frame = view.frame(sim, ui.camera, ui.zoom, ui.code);
   const t1 = performance.now();
   paint(frame);
   const t2 = performance.now();
@@ -3758,6 +3813,9 @@ requestAnimationFrame(loop);
 /* a handle for checking the reef from the console */
 window.TheReefCode = {
   sim, view, ui, timings, quality, renderer: rendererName,
+  grid: () => ({ cols: view.cols, rows: view.rows, wide: view.wide,
+                 chars: Array.from(view.chars),
+                 ink: Array.from(view.ink) }),
   get fps() { return fpsMeasured; },
   get frameMs() { return frameMsMeasured; },
   state: () => sim.state(),

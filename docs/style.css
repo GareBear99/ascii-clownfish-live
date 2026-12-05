@@ -366,3 +366,113 @@ body.theme-bright .controls button.active {
   background: rgba(150, 220, 190, .85);
   border-color: rgba(150, 220, 190, .9);
 }
+
+/* ---- NATIVE PARITY + CLEAN EDGE (v1.6.4) ----
+   Gary: browser was not the same as the local build, with a random
+   weird gross edge glow that flashed on and off. Causes in CSS:
+   radial-gradient star/vignette body, blue radial scene glow,
+   inset box-shadows, window border + drop shadow, backdrop blur
+   over the live canvas, pill buttons/badge, round dots. Native
+   shell.c is flat quads on clean black: clear rgb(2,3,5), glass
+   rgb(8,13,18), scene water rgb(4,10,15), square dots/buttons/
+   badge, no border, no shadow, no blur, no vignette. Match it.
+   Fullscreen = native 540x1006 portrait composition scaled to
+   fill the height, centred on flat black. */
+body { background: #020304; }
+.window {
+  border: 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,.045), rgba(255,255,255,0) 38%), rgb(8,13,18);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.titlebar { border-bottom: 0; background: none; }
+.dot { border-radius: 0; border: 0; }
+.dot.close { background: rgb(224,102,89); }
+.dot.min   { background: rgb(227,179,64); }
+.dot.max   { background: rgb(87,171,89); }
+.dot.max[aria-pressed="true"] { box-shadow: none; }
+.title { color: rgb(217,230,242); }
+.badge {
+  border: 0; border-radius: 0; background: rgb(20,51,36);
+  color: rgb(158,217,186);
+}
+.scene-wrap { background: rgb(4,10,15); box-shadow: none; }
+.note, .handle { color: rgb(120,132,150); }
+.code-panel {
+  background: rgb(5,9,13); border: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.code-panel .ln { color: rgb(102,115,128); }
+.code-panel .first { color: rgb(140,191,166); }
+.code-panel .comment { color: rgb(140,191,166); }
+.code-panel .code { color: rgb(209,224,235); }
+.controls { border-top: 0; background: none; }
+.controls button {
+  border: 0; border-radius: 0; box-shadow: none;
+  background: rgb(18,23,31); color: rgb(217,230,242);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.controls button:hover:not(:disabled) { background: rgb(28,36,48); }
+.controls button.active {
+  background: rgb(140,217,173); color: rgb(13,31,20);
+}
+.status { color: rgb(140,158,173); }
+
+/* fullscreen: native portrait composition, fill height, centred */
+body.fullscreen .window {
+  width: min(100vw, calc(100dvh * 540 / 1006));
+  height: 100dvh; margin: 0 auto;
+}
+body.fullscreen .titlebar {
+  height: 44px; padding: 10px 14px; gap: 9px; align-items: flex-start;
+}
+body.fullscreen .dot { width: 15px; height: 15px; min-width: 15px; min-height: 15px; }
+body.fullscreen .dots { gap: 9px; }
+body.fullscreen .title { font-size: 15px; margin-left: 19px; line-height: 19px; }
+body.fullscreen .badge { font-size: 12px; padding: 4px 9px; line-height: 16px; }
+body.fullscreen .main {
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+}
+body.fullscreen .scene-wrap {
+  flex: 1 1 0; min-height: 0; margin: 6px 8px 0;
+}
+body.fullscreen .code-panel {
+  flex: 0 0 30%; min-height: 0; margin: 6px 8px 0;
+  padding: 8px; font-size: 12px; line-height: 1.35;
+  border: 0;
+}
+body.fullscreen .code-panel .ln { width: 4ch; }
+body.fullscreen .note, body.fullscreen .handle {
+  bottom: 8px; font-size: 12px;
+}
+body.fullscreen .note { left: 10px; }
+body.fullscreen .handle { right: 10px; }
+body.fullscreen .controls {
+  min-height: 104px; align-content: flex-start;
+  gap: 7px; padding: 8px;
+}
+body.fullscreen .controls .group { gap: 7px; }
+body.fullscreen .controls button {
+  font-size: 11px; padding: 6px 8px; line-height: 16px; height: 28px;
+}
+body.fullscreen .count { font-size: 11px; padding: 6px 2px; }
+body.fullscreen .status {
+  height: 24px; padding: 4px 10px;
+  font-size: clamp(8px, 2.3vw, 11px); line-height: 16px;
+}
+@media (max-width: 700px) {
+  body.fullscreen .main { display: flex; flex-direction: column; }
+  body.fullscreen .code-panel { flex: 0 0 30%; height: auto; }
+  body.fullscreen .badge { display: block; }
+}
+/* bright theme: keep colours, still no edge glow/shadow/blur */
+body.theme-bright { background: rgb(41,51,66); }
+body.theme-bright .window {
+  border: 0; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+body.theme-bright .scene-wrap { box-shadow: none; }
+body.theme-bright .code-panel,
+body.theme-bright .controls button {
+  backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+}

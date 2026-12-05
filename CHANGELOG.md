@@ -3,6 +3,26 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.6.4 — web matches the local build, clean edge
+
+The browser was still not the same picture as the native window:
+a wide 133x43 grid at ~12px cells instead of the native portrait
+90x106/90x72 at ~5.3px, minnows camera and a random seed by
+default instead of clownfish and seed 7, HUD worn with code off,
+an upscaled mipmapped atlas making letters thick, a raw-source
+code panel, pill chrome, and a radial vignette / inset shadow /
+backdrop-blur edge glow that flashed as adaptive tiers switched
+glow strength, threshold and backing-store size. Now fullscreen
+scales the native 540x1006 portrait composition to fill the
+height on flat clean black — same grid, crop, cell size, camera,
+seed, HUD rule, curated code sections and square chrome as
+shell.c; atlas is the exact native 12x18 bitmap sampled LINEAR
+with no mipmaps and one crisp pass; glow alpha/threshold and dpr
+are fixed across tiers and tier walks use slow hysteresis, so
+nothing at the edge can flash. Frame-for-frame proof at seed 7,
+t=10s, clownfish, code on: sim state identical, 4,191 lit cells
+both, 14 of 6,480 glyph cells differ (99.78% identical).
+
 ## v1.6.2 — web featherweight further (local, unreleased)
 
 The grid itself was the cost: about 24k point stamps a frame through
