@@ -1926,8 +1926,11 @@ class ReefView {
     const W = cols * CW;
     let scale, midY;
     if (this.wide) {
-      scale = 660.0 * rows / 72.0;
-      midY = rows * CH * 640.0 / 1296.0;
+      /* desktop landscape: pull back so the clownfish sits in the
+         reef (~2/5 of frame width) instead of obstructing scene,
+         HUD and code; anemone/coral stay visible either side */
+      scale = 600.0 * rows / 72.0;
+      midY = rows * CH * 0.52;
     } else if (rows / cols > 0.95) {
       /* tall portrait (code off): same framing, grid-size relative */
       scale = 740.0 * cols / 90.0;
@@ -3505,6 +3508,21 @@ function gridSize(codeOn) {
      fill the height, centred on clean black — same grid, same
      crop, same cell size as the Mac window at the same height. */
   const g = quality.params.grid;
+  /* DESKTOP LANDSCAPE (v1.6.8): Gary on his computer got the phone
+     9:16 portrait column centred on a wide screen, clownfish
+     filling/obstructing the whole frame. A landscape viewport
+     (>=760px wide, wider than tall) now gets a WIDE grid matched
+     to the scene aspect: rows from viewport height, cols so cells
+     stay 12x18 and the sharp layer matches the scene box. Code on
+     reserves the right-hand panel (CSS), so the scene aspect is
+     narrower. Phone/portrait keeps the native 90-col grid below. */
+  const vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+  if (vw >= 760 && vw > vh * 1.1) {
+    const sceneW = codeOn ? Math.max(320, vw - 360) : vw;
+    const rows = Math.round(Math.min(60, Math.max(44, vh / CH)) * g);
+    const cols = Math.round(rows * (CH / CW) * (sceneW / vh));
+    return { cols, rows, wide: true };
+  }
   /* original frame(): code panel = 90x72 scene over the panel,
      code off = 90x106 scene filling the frame (scale 660/740,
      mid 640/960 in ReefView.frame). Same as local. */

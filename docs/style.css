@@ -656,3 +656,39 @@ body.fullscreen .code-panel {
   body.fullscreen .code-panel { height: 32.5%; }
   body.fullscreen .main { width: auto; }
 }
+
+/* ---- DESKTOP LANDSCAPE (v1.6.8) ----
+   Gary: "why is it phone mode on my computer". The reference
+   portrait composition above is for phone/portrait only. A wide
+   landscape viewport fills the whole screen: scene edge-to-edge,
+   code panel as a right-hand column (never under the fish), HUD
+   note/handle in the top corners clear of the clownfish. */
+@media (min-width: 760px) and (min-aspect-ratio: 11/10) {
+  body.fullscreen .window, body .window {
+    width: 100vw; height: 100dvh; margin: 0;
+  }
+  body.fullscreen .main {
+    position: absolute; inset: 0; display: block; width: auto;
+  }
+  body.fullscreen .scene-wrap {
+    position: absolute; inset: 0; height: 100%; margin: 0;
+  }
+  body.fullscreen:not(.code-off) .scene-wrap {
+    inset: 0 360px 0 0; width: auto;
+  }
+  body.fullscreen .code-panel {
+    position: absolute; top: 0; right: 0; bottom: 0; left: auto;
+    width: 360px; height: 100%; margin: 0;
+    border-top: 0; border-left: 1px solid rgb(40, 48, 60);
+    padding: 14px 10px 14px 14px;
+    font-size: 12px; line-height: 1.5;
+  }
+  body.fullscreen .code-panel .ln { width: 4.2ch; }
+  body.fullscreen .note, body.fullscreen .handle,
+  body.code-off .note, body.code-off .handle {
+    top: 64px; bottom: auto; font-size: 13px;
+  }
+  body.fullscreen .note { left: 18px; }
+  body.fullscreen .handle { right: 96px; }
+  body.fullscreen:not(.code-off) .handle { right: 456px; }
+}
