@@ -6,6 +6,19 @@ different swim. Now he has a window of his own: **The Reef Code**, a
 complete-glass app — black glass, phone-sized windowed, fullscreen when you
 want the whole screen.
 
+## Play it in the browser
+
+**The Reef Code, live on the web:
+https://garebear99.github.io/ascii-clownfish-live/**
+
+The same reef in a browser tab — clownfish, minnow school, plankton and
+wake, black glass with the bright theme option, cameras, zoom, code panel,
+pause and minnow count. Nothing to install: it runs entirely in the
+browser, and their memory lives in your browser's local storage, so they
+pick up where they left off. Phone-sized windowed, fullscreen fills the
+screen. Keys: `1` `2` `3` cameras, `+` `-` `0` zoom, `c` code, space
+pause, `t` theme, `f` fullscreen.
+
 ## What this is
 
 A live ASCII clownfish, and now a school of minnows with him. Not a video,

@@ -3,6 +3,27 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.5.1 — The Reef Code on the web
+
+The Reef Code now plays in the browser:
+https://garebear99.github.io/ascii-clownfish-live/
+
+The same living reef, running entirely in the tab — no server, no sidecar,
+static files only (`docs/` on GitHub Pages). One clownfish choosing from
+what he sees and remembers, his school of minnows with their one shared
+memory bank, collective feeding (every minnow pings a nibble before the
+piece is devoured), plankton grazing for whoever missed it, wake sparks,
+coral, anemone and sand, all in letters over black glass. Bright glass is
+the theme option (`t`), cameras are clownfish / minnows / full (`1` `2`
+`3`), zoom runs 40–300% and stays crisp, the code panel shows the very
+file driving the picture, and fullscreen widens the glyph grid to fill
+the display. Phone-sized windowed, like the app.
+
+Memory lives in the browser's local storage: the clownfish's own memories
+and the school's bank persist between visits. The fps counter is measured
+from real animation frames, not promised. The jellyfish toggle waits in
+the window for her coming build, same as the app.
+
 ## v1.5.0 — The Reef Code
 
 The minnow build gets its window. **The Reef Code** is a complete-glass app
