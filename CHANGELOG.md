@@ -3,6 +3,27 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.6.5 — web matches the reference frame
+
+Gary's reference (live-clownfish-choice) is a 1080x1920 portrait:
+scene edge-to-edge in the top 67.5% on a 90x72 grid, HUD rows and
+tail/speed/chars + @ascii.lab at the top, code panel in the bottom
+32.5% showing real source with real line numbers, dense dotted
+glyph body from the original near/far glow paint, quiet grey
+rock/coral behind the fish, and no title/control chrome eating
+the picture. The web build had a title bar, badge, controls and
+status in flow, a 90x106 code-off grid that shrank the fish to a
+third of the frame, HUD hidden with code off, the note at the
+bottom, curated fake code sections, one weak glow pass, and
+bright coral blobs. Now: full-bleed 9:16 composition, scene
+pinned to the reference top 67.5% at 90x72 always (code toggle
+never changes framing), HUD always on, note/handle at the top,
+two additive mip-blurred glow passes like the original paint(),
+background rock/coral dimmed, code panel with 20 real source
+lines and true line numbers, chrome as a small translucent
+overlay. Verified by eye against the reference frame side by
+side; canvas fallback 20 fps headless (software rendering).
+
 ## v1.6.4 — web matches the local build, clean edge
 
 The browser was still not the same picture as the native window:

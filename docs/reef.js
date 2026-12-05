@@ -2695,6 +2695,12 @@ class ReefView {
       if (!chars[i]) continue;
       charsCount++;
       if (i < topCells) topCount++;
+      /* reference: rock/coral background stays quiet grey behind
+         the fish, never bright blobs competing with him */
+      if (owner[i] === BACK) {
+        const i3b = i * 3;
+        ink[i3b] *= 0.55; ink[i3b + 1] *= 0.55; ink[i3b + 2] *= 0.55;
+      }
       const soft = (dmap[i] - DEPTH_NEAR) / (DEPTH_FAR - DEPTH_NEAR);
       if (soft <= 0) continue;
       const k = 1.0 - DEPTH_DARK * (soft > 1 ? 1 : soft);
@@ -2729,9 +2735,8 @@ class ReefView {
                rgb(220, 180, 90), REEF_HUD],
       };
     }
-    /* native draws the HUD rows only when the code panel is on;
-       code-off web was wearing a big HUD the local build lacks */
-    if (codeOn)
+    /* reference frame: HUD rows always at the top of the scene */
+    if (true)
       for (let r = 0; r < 4 && r < rows; r++)
         this.textRow(r, this._hud.lines[r], this._hud.cols[r]);
     let topAfter = 0;
@@ -2756,7 +2761,8 @@ const forceCanvas = new URLSearchParams(location.search)
   .get("renderer") === "canvas";
 const gl = !forceCanvas && window.WebGL2RenderingContext
   ? scene.getContext("webgl2", { alpha: true, antialias: false,
-      depth: false, stencil: false, powerPreference: "low-power" })
+      depth: false, stencil: false, powerPreference: "low-power",
+      preserveDrawingBuffer: true })
   : null;
 const ctx = gl ? null : scene.getContext("2d",
   { willReadFrequently: false, desynchronized: true });
@@ -3130,8 +3136,9 @@ if (gl) {
     /* NO mipmaps: native GL uses plain LINEAR min/mag on the 12x18
        atlas. Mip-averaging the upscaled atlas made web letters
        thick and soft where native letters stay thin. */
+    gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER,
-      gl.LINEAR);
+      gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -3335,7 +3342,7 @@ function gridSize() {
      crop, same cell size as the Mac window at the same height. */
   const g = quality.params.grid;
   return { cols: Math.round(90 * g),
-           rows: Math.round((ui.code ? 72 : 106) * g), wide: false };
+           rows: Math.round(72 * g), wide: false }; /* reference 90x72 always: code panel overlays below, framing never changes */
 }
 
 function paintGL(frame) {
@@ -3348,12 +3355,12 @@ function paintGL(frame) {
   if (scene.width !== backW || scene.height !== backH) {
     scene.width = backW; scene.height = backH;
   }
-  gl.viewport(0, 0, backW, backH);
+  gl.viewport(0, 0, backW, backH); 
   const fit0 = Math.min(viewW / (cols * CW), viewH / (rows * CH));
   const fit = fit0; /* never snap >1: that cropped the HUD */
   const cellW = CW * fit * dpr, cellH = CH * fit * dpr;
   const originX = Math.round((backW - cols * cellW) / 2);
-  const originY = Math.round((backH - rows * cellH) / 2);
+  const originY = 0; /* reference: scene pinned to top, panel/water below */
   /* one instance per lit cell: c, r, glyph, pad, ink rgb */
   let n = 0;
   const need = rows * cols * 7;
@@ -3409,10 +3416,13 @@ function paintGL(frame) {
   /* glow alpha is FIXED native strength, not tier-scaled: adaptive
      tier walks were switching glowScale 1 -> 0.45 -> 0 and back,
      which read as the whole edge/glow flashing on and off */
-  const glowA = 0.16 * gs;
-  if (glowA > 0.01 && gn > 0) {
+  /* reference paint(): img + 0.6*near-blur + 0.5*far-blur +
+     streak — that soft additive halo is the dense dotted texture.
+     Two mip-blurred additive instance passes approximate it. */
+  if (gn > 0) {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, glowData.subarray(0, gn * 7));
-    pass(2.1, 1 + 1.1 * CW / CH, glowA, 0, false, gn);
+    pass(3.4, 2.4, 0.30 * gs, 2.5, true, gn);   /* far glow */
+    pass(2.1, 1 + 1.1 * CW / CH, 0.42 * gs, 1.2, true, gn); /* near */
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, n * 7));
   }
   pass(1, 1, 1, 0, false, n);              /* crisp glyphs, once:
@@ -3444,7 +3454,7 @@ function paint(frame) {
   const fit = fit0; /* never snap >1: that cropped the HUD */
   const drawW = cols * CW * fit, drawH = height * fit;
   const drawX = Math.round((viewW - drawW) / 2);
-  const drawY = Math.round((viewH - drawH) / 2);
+  const drawY = 0;
   if (fullRedraw) {
     prevChars = new Uint8Array(rows * cols);
     prevInk = new Uint8Array(rows * cols * 3);
@@ -3496,67 +3506,122 @@ function paint(frame) {
      clunk. Scaling the quarter-size copy back up is the blur. */
   {
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.16 * gs;
+    ctx.globalAlpha = 0.50 * gs;
     ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
-    /* one native-strength halo only */
+    ctx.globalAlpha = 0.35 * gs;
+    ctx.drawImage(glowLayer, drawX - drawW * 0.01, drawY - drawH * 0.01,
+                  drawW * 1.02, drawH * 1.02);
     ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(glyphLayer, drawX, drawY, drawW, drawH);
 }
 
-/* code panel: the native shell's curated 12-line sections
-   (shell.c CODE_SECTIONS), not a raw source dump — the panel is
-   part of the picture Gary compares against the local build */
+/* code panel: this very file, opened at the part driving the
+   picture right now — real source lines with real line numbers,
+   like the reference frame() panel (20 lines, first line green,
+   comments green-grey, code pale). */
 const CODE_SECTIONS = [
-  ["/* [swimmer] free entity, own memory */",
-   "mode = cruise | to_anemone | rest | hunt",
-   "sees morsel -> decide: hunt or ignore",
-   "want = effort; hz = 0.70 + 1.05*e",
-   "steer heading, thrust vs drag, spin",
-   "choice + why recorded to life file",
-   "favourite rest, food spots remembered",
-   "hunt paid? outcome written back",
-   "ignore_until: not every morsel",
-   "rest in anemone, leave when hungry",
-   "vision: 100deg eye, 7 cogs, nearest",
-   "nothing forced: it chooses"],
-  ["/* [body] procedural 3D clownfish */",
-   "profile half-height/width by s",
-   "orange, white stripes, dark borders",
-   "thin-line fins, never ramp letters",
-   "body bends: wave head to tail",
-   "scatter points, per-cell winner",
-   "depth darkens + softens glyphs",
-   "eye, face, rim light from LIGHT",
-   "tail root 0.53, pectoral beat",
-   "project: camera lazy follow",
-   "zoom multiplies camera base",
-   "chars + ink grid, dirty cells only"],
-  ["/* [pectorals] + minnow school */",
-   "7 minnows, ONE collective bank",
-   "cohesion alignment separation",
-   "skittish: dart from clownfish",
-   "piece: whole school pings nibble",
-   "devour only when all have pinged",
-   "missed it? graze plankton glow",
-   "fed minnows leave plankton alone",
-   "devour + plankton spots -> bank",
-   "hide in coral, startle cooldown",
-   "bank: food plankton safe threats",
-   "school learns together, one unit"],
-  ["/* [anemone] 50 arms x 14 nodes */",
-   "chain nodes on a mound, springs",
-   "current surge + fish wake drag",
-   "no node inside the fish skin",
-   "touch glow runs out to the tip",
-   "plankton motes flash as he rushes",
-   "wake sparks shed behind tail",
-   "beat + curl per arm, seeded dice",
-   "links keep length, root pinned",
-   "glow decay, mote drift + fade",
-   "rest pose from lon/lat/len dice",
-   "native C, float32 arms, 60Hz"],
+ {
+  "start": 127,
+  "lines": [
+   "/* [swimmer]",
+   "   LIVE: the fish is a free entity, not a recording. It has a heading,",
+   "   a speed and an effort, and it steers itself. It wanders on a heading",
+   "   that drifts, it visits the anemone and rests among the arms, it",
+   "   chooses whether to hunt a morsel when one appears \u2014 it can ignore",
+   "   it and keep swimming \u2014 and it turns back when it reaches the room's",
+   "   edge. Nothing repeats, and nothing is forced: it chooses from what",
+   "   it sees and what it remembers. */",
+   "const THRUST = 2.1, DRAG2 = 2.2, DRAG1 = 0.6;",
+   "const PREY_BITE = 0.12, MOUTH = 0.45;",
+   "const PREY_DRIFT = [-0.020, -0.055, 0.0];",
+   "const PREY_PAUSE = 0.55;",
+   "const PREY_MIN_GAP = 14.0, PREY_MAX_GAP = 30.0;",
+   "const PREY_LIFE = 25.0;",
+   "const PREY_INK = [1.0, 0.84, 0.42];",
+   "",
+   "class Clownfish {",
+   "  static SOFT_MIN = [-2.0, -0.8, -1.3];",
+   "  static SOFT_MAX = [2.0, 0.9, 0.8];",
+   "  static BOX_MIN = [-2.2, -0.9, -1.4];"
+  ]
+ },
+ {
+  "start": 1310,
+  "lines": [
+   "/* [body]",
+   "   The clownfish: orange, white stripes with dark borders, thin-line",
+   "   fins. A procedural 3D model projected onto the character grid;",
+   "   the body bends sideways as a wave that runs head to tail. */",
+   "const ORANGE = rgb(255, 122, 22), DEEP = rgb(238, 66, 18),",
+   "      FACE = rgb(255, 168, 52);",
+   "const WHITE = rgb(250, 248, 240), DARK = rgb(84, 62, 112),",
+   "      RIM = rgb(205, 222, 255);",
+   "const PROFILE_S = [0.0, 0.03, 0.08, 0.16, 0.30, 0.45, 0.60, 0.75, 0.88, 0.",
+   "const PROFILE_H = [0.0, 0.075, 0.125, 0.175, 0.222, 0.238, 0.218, 0.165, 0",
+   "const TAIL_ROOT = 0.53;",
+   "const SWIM = { effort: 1.0, turn: 0.0, phase: 0.0, hz: 0.95, t: 0.0, brake",
+   "",
+   "function interp(xs, ys, x) {",
+   "  if (x <= xs[0]) return ys[0];",
+   "  for (let i = 1; i < xs.length; i++) {",
+   "    if (x <= xs[i]) {",
+   "      const f = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);",
+   "      return ys[i - 1] + f * (ys[i] - ys[i - 1]);",
+   "    }"
+  ]
+ },
+ {
+  "start": 1383,
+  "lines": [
+   "   [pectorals] beat like oars; only the tail pushes. */",
+   "function finColor(b, margin, rim) {",
+   "  if (b > rim) return [RIM, 0.9];",
+   "  if (b > margin) return [DARK, 0.5];",
+   "  return [ORANGE.map((o, k) => o * 0.94 + FACE[k] * 0.06), 0.72 + 0.2 * b]",
+   "}",
+   "const FIN_PTS = (() => {",
+   "  const pts = [];",
+   "  const grid = (na, nb, fn) => {",
+   "    for (let i = 0; i < na; i++)",
+   "      for (let j = 0; j < nb; j++)",
+   "        pts.push(fn(i / (na - 1), j / (nb - 1)));",
+   "  };",
+   "  /* dorsal: spiny front lobe + soft rear lobe */",
+   "  for (const [s0, s1, tall, lean] of [[0.25, 0.57, 0.15, 0.45],",
+   "                                      [0.53, 0.88, 0.125, 0.85]]) {",
+   "    grid(60, 16, (a, b) => {",
+   "      const s = s0 + (s1 - s0) * a;",
+   "      const reach = tall * Math.sin(Math.PI * a ** 0.8) ** 0.8;",
+   "      return { kind: \"dorsal\", s, a, b, reach, lean,"
+  ]
+ },
+ {
+  "start": 876,
+  "lines": [
+   "/* [anemone]",
+   "   Every arm is a chain of nodes rooted on a mound. Each step:",
+   "   water drags a node towards the local current (the surge + the wake",
+   "   of the fish), the arm bends itself a little, its springiness pulls",
+   "   each node back towards its rest place, no node may be inside the",
+   "   fish, and the links keep their length. An arm the fish has touched",
+   "   lights up where it was touched; the light runs out to the tip. */",
+   "const ARMS = 50, NODES = 14;",
+   "const MOUND = [1.10, 0.36, 0.80];",
+   "const LAYOUT_WEED = [0.05, -1.02, 0.40];",
+   "const TIP = rgb(186, 228, 236), STEM = rgb(112, 94, 160);",
+   "const ARM_R = 0.043;",
+   "const FISH_C = [0.08, 0.0, 0.0], FISH_R = [0.60, 0.30, 0.17];",
+   "",
+   "function currentAt(x, y, z, t, out) {",
+   "  out[0] = 0.62 * Math.sin(W1 * t - 1.3 * x) + 0.16 * Math.sin(W3 * t + 2.",
+   "  out[1] = 0.10 * Math.cos(W1 * t - 1.3 * x);",
+   "  out[2] = 0.08 * Math.cos(W2 * t + 3.0 * x);",
+   "}",
+   ""
+  ]
+ }
 ];
 let panelSection = -1;
 function updatePanel() {
@@ -3569,10 +3634,13 @@ function updatePanel() {
   const section = sim.section();
   if (section === panelSection) return;
   panelSection = section;
-  panelEl.innerHTML = CODE_SECTIONS[section].map((line, j) => {
-    const cls = line.startsWith("/") ? "first" : "code";
+  const sec = CODE_SECTIONS[section];
+  panelEl.innerHTML = sec.lines.map((line, j) => {
+    const cls = j === 0 ? "first"
+      : line.trim().startsWith("/*") || line.trim().startsWith("*")
+        ? "comment" : "code";
     const esc = line.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    return `<span class="ln">${j + 1}</span>` +
+    return `<span class="ln">${sec.start + j}</span>` +
            `<span class="${cls}">${esc}</span>`;
   }).join("\n");
 }
