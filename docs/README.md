@@ -19,8 +19,14 @@ Controls: cameras (clownfish / minnows / full, keys `1` `2` `3`), zoom
 black / bright glass (`t`), fullscreen (`f` or the green dot). The
 jellyfish toggle is in the window, waiting for her coming build.
 
-The fps counter is measured from real animation frames — what it says is
-what your browser is actually painting. Rendering is featherweight like
-the native shell: one WebGL glyph-atlas draw per frame, exact 1:1 cells
+The fps counter counts actual paints — what it says is what your
+browser is actually painting. Rendering is featherweight like the
+native shell: one WebGL glyph-atlas draw per frame, exact 1:1 cells
 in fullscreen, no blur filters over the live canvas. Add
 `?renderer=canvas` for the Canvas2D fallback.
+
+Quality adapts to the device: four tiers (full / balanced / low /
+potato, named in the status line) trade grid size, point density,
+glow, resolution and paint rate against measured frame time, so a
+phone or a low-end laptop stays smooth instead of clunking. The
+tier is remembered between visits; `?quality=0..3` pins one.

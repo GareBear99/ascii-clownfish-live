@@ -3,6 +3,31 @@
 Every version of the living clownfish, in order. Plain language: what
 changed, what was fixed. Every new release gets an entry here.
 
+## v1.6.2 — web featherweight further (local, unreleased)
+
+The grid itself was the cost: about 24k point stamps a frame through
+posed/view/project closures, a fresh sort and several array copies
+per frame, exp() per light-shaft cell, HUD vision/state rebuilt
+every frame. Now the pose and camera compose into one matrix per
+frame and the stamp loops are flat typed arrays; sway, anemone
+samples, shaft falloff and glyph ids are tabled; motes bucket-sort
+into a reused array; HUD strings refresh at 5 Hz; the sim steps
+allocate nothing steady-state. On top of that, four adaptive
+quality tiers (full / balanced / low / potato) walk grid size,
+point-cloud stride, glow passes, backing-store dpr, anemone
+samples and paint cap by measured frame time, starting from the
+device profile — phones and low-end devices start lower instead of
+clunking down, and the tier is remembered for the next visit.
+`?quality=0..3` pins a tier; the status line names the live tier
+and the fps counter counts paints, not display ticks. Measured
+headless on the VM (software rendering, shared CPU, noisy):
+full-tier grid about a third cheaper (desktop median 15.7 → 10.5 ms,
+phone 15.5 → 9.8 ms in a paired micro-bench); auto tiers settled
+desktop at 26 fps / 3.4 ms grid and phone at about 38 fps /
+3.8 ms grid where the old build fell back at about 11–14 fps.
+Feeding verified: collective devour lands, plankton grazed,
+plankton_by_fed stays 0. Same reef, same memory.
+
 ## v1.6.1 — web featherweight
 
 The browser version was visually clunky next to the native shell.

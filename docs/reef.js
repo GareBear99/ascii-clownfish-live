@@ -71,11 +71,20 @@ const SOFT_G = (() => {
   return table;
 })();
 
+/* glyph ids resolved once: charCodeAt in the stamp loops was pure
+   overhead, and the ramp is indexed by luminance every point */
+const G_PIPE = glyphId("|"), G_DASH = glyphId("-"), G_SLASH = glyphId("/"),
+  G_BACKSLASH = glyphId("\\"), G_DOT = glyphId("."), G_PLUS = glyphId("+"),
+  G_STAR = glyphId("*"), G_TILDE = glyphId("~"), G_UNDER = glyphId("_"),
+  G_LPAREN = glyphId("("), G_RPAREN = glyphId(")"), G_LT = glyphId("<"),
+  G_GT = glyphId(">"), G_EQ = glyphId("="), G_O = glyphId("o");
+const RAMP_G = Uint8Array.from(RAMP, (ch) => glyphId(ch));
+
 function lineGlyph(dx, dy) {
   dx /= CW; dy /= CH;
-  if (Math.abs(dy) > 2 * Math.abs(dx)) return glyphId("|");
-  if (Math.abs(dx) > 2 * Math.abs(dy)) return glyphId("-");
-  return glyphId(dx * dy < 0 ? "/" : "\\");
+  if (Math.abs(dy) > 2 * Math.abs(dx)) return G_PIPE;
+  if (Math.abs(dx) > 2 * Math.abs(dy)) return G_DASH;
+  return dx * dy < 0 ? G_SLASH : G_BACKSLASH;
 }
 
 /* ---- memory: the life files, kept in this browser -------------------
@@ -158,6 +167,15 @@ class Clownfish {
   pose() {
     const wag = 0.05 * (0.4 + this.e) * Math.sin(this.phi + 0.8);
     return { place: [...this.p], yaw: Math.PI - this.a + wag, pitch: -this.th };
+  }
+  /* same pose, written into a reused {place, yaw, pitch} scratch */
+  poseInto(out) {
+    const wag = 0.05 * (0.4 + this.e) * Math.sin(this.phi + 0.8);
+    out.place[0] = this.p[0]; out.place[1] = this.p[1];
+    out.place[2] = this.p[2];
+    out.yaw = Math.PI - this.a + wag;
+    out.pitch = -this.th;
+    return out;
   }
   restTarget() { return this.life.favoriteRest() || Clownfish.ANEMONE_REST; }
   speed() { return Math.abs(this.v); }
@@ -341,15 +359,20 @@ class Clownfish {
       else want = d > 0.5 ? 2.1 : 0.9;
     }
     /* near a wall: turn home (the further out, the harder the pull) */
-    const out = [0, 1, 2].map((i) =>
-      Math.max(Clownfish.SOFT_MIN[i] - this.p[i], 0) +
-      Math.max(this.p[i] - Clownfish.SOFT_MAX[i], 0));
-    const pull = clamp(Math.hypot(...out) / 0.4, 0, 1);
+    const out0 = Math.max(Clownfish.SOFT_MIN[0] - this.p[0], 0) +
+                 Math.max(this.p[0] - Clownfish.SOFT_MAX[0], 0);
+    const out1 = Math.max(Clownfish.SOFT_MIN[1] - this.p[1], 0) +
+                 Math.max(this.p[1] - Clownfish.SOFT_MAX[1], 0);
+    const out2 = Math.max(Clownfish.SOFT_MIN[2] - this.p[2], 0) +
+                 Math.max(this.p[2] - Clownfish.SOFT_MAX[2], 0);
+    const pull = clamp(Math.hypot(out0, out1, out2) / 0.4, 0, 1);
     if (pull > 0) {
-      const toHome = Clownfish.HOME.map((h, i) => h - this.p[i]);
-      const d = Math.max(Math.hypot(...toHome), 1e-6);
-      const home_a = Math.atan2(toHome[2], toHome[0]);
-      const home_th = Math.asin(clamp(toHome[1] / d, -0.6, 0.6));
+      const thx = Clownfish.HOME[0] - this.p[0];
+      const thy = Clownfish.HOME[1] - this.p[1];
+      const thz = Clownfish.HOME[2] - this.p[2];
+      const d = Math.max(Math.hypot(thx, thy, thz), 1e-6);
+      const home_a = Math.atan2(thz, thx);
+      const home_th = Math.asin(clamp(thy / d, -0.6, 0.6));
       want_a += angWrap(home_a - want_a) * pull;
       want_th = want_th * (1 - pull) + home_th * pull;
     }
@@ -368,15 +391,21 @@ class Clownfish {
     this.v += (push - DRAG2 * this.v * Math.abs(this.v) - DRAG1 * this.v) * dt;
     this.slowing = Math.max(-(this.v - v_old) / dt, 0);
     this.spin = (this.a - prev_a) / dt;
-    this.prev_p = [...this.p];
-    const dir = [Math.cos(this.a) * Math.cos(this.th), Math.sin(this.th),
-                 Math.sin(this.a) * Math.cos(this.th)];
-    this.p = this.p.map((x, i) => x + this.v * dt * dir[i]);
-    const clamped = this.p.map((x, i) =>
-      clamp(x, Clownfish.BOX_MIN[i], Clownfish.BOX_MAX[i]));
-    if (clamped.some((x, i) => x !== this.p[i])) {
-      this.p = clamped; this.v *= 0.5;
+    this.prev_p[0] = this.p[0]; this.prev_p[1] = this.p[1];
+    this.prev_p[2] = this.p[2];
+    const dirx = Math.cos(this.a) * Math.cos(this.th);
+    const diry = Math.sin(this.th);
+    const dirz = Math.sin(this.a) * Math.cos(this.th);
+    this.p[0] += this.v * dt * dirx;
+    this.p[1] += this.v * dt * diry;
+    this.p[2] += this.v * dt * dirz;
+    let hitWall = false;
+    for (let i = 0; i < 3; i++) {
+      const c = clamp(this.p[i], Clownfish.BOX_MIN[i],
+                      Clownfish.BOX_MAX[i]);
+      if (c !== this.p[i]) { this.p[i] = c; hitWall = true; }
     }
+    if (hitWall) this.v *= 0.5;
   }
 }
 
@@ -453,6 +482,7 @@ class MinnowBank {
     const slot = map[k] || { n: 0, by, lt: 0 };
     slot.n += 1; slot.by = by; slot.lt = Math.max(slot.lt || 0, lt || 0);
     map[k] = slot; pruneSpots(map, 80);
+    if (kind === "plankton") this._planktonSpots = null;
     store.mark();
   }
   favoriteFoodEntry() {
@@ -495,42 +525,62 @@ class Minnow {
   steer(dt, school, sim) {
     const centre = school.centre();
     const avg_v = school.avgVel(this);
-    const acc = [0, 0, 0];
-    const toCentre = centre.map((c, i) => c - this.p[i]);
-    const d = Math.hypot(...toCentre);
-    if (d > 0.05) for (let i = 0; i < 3; i++) acc[i] += 0.5 * toCentre[i] / d;
-    for (let i = 0; i < 3; i++) acc[i] += 0.7 * (avg_v[i] - this.v[i]);
+    let ax = 0, ay = 0, az = 0;
+    const tcx = centre[0] - this.p[0], tcy = centre[1] - this.p[1],
+          tcz = centre[2] - this.p[2];
+    const d = Math.hypot(tcx, tcy, tcz);
+    if (d > 0.05) {
+      const w = 0.5 / d;
+      ax += w * tcx; ay += w * tcy; az += w * tcz;
+    }
+    ax += 0.7 * (avg_v[0] - this.v[0]);
+    ay += 0.7 * (avg_v[1] - this.v[1]);
+    az += 0.7 * (avg_v[2] - this.v[2]);
     for (const other of school.fish) {
       if (other === this) continue;
-      const diff = this.p.map((x, i) => x - other.p[i]);
-      const dd = Math.hypot(...diff);
+      const dx = this.p[0] - other.p[0], dy = this.p[1] - other.p[1],
+            dz = this.p[2] - other.p[2];
+      const dd = Math.hypot(dx, dy, dz);
       if (dd > 0.01 && dd < 0.25) {
         const w = Math.min(1.5 / dd, 3.0) / dd;
-        for (let i = 0; i < 3; i++) acc[i] += diff[i] * w;
+        ax += dx * w; ay += dy * w; az += dz * w;
       }
     }
-    const lean = (target, w) => {
-      const to = target.map((x, i) => x - this.p[i]);
-      const dd = Math.max(Math.hypot(...to), 1e-6);
-      for (let i = 0; i < 3; i++) acc[i] += w * to[i] / dd;
+    /* lean towards a target point, scalar: no array per call */
+    const lean = (tx, ty, tz, w) => {
+      const dx = tx - this.p[0], dy = ty - this.p[1], dz = tz - this.p[2];
+      const dd = Math.max(Math.hypot(dx, dy, dz), 1e-6);
+      const k = w / dd;
+      ax += k * dx; ay += k * dy; az += k * dz;
     };
     if (school.mode === "food") {
-      if (sim.morsel)
-        lean(sim.morsel.pos, school.pings.has(this.idx) ? 0.35 : 1.7);
-      else if (school.food_target) lean(school.food_target, 0.9);
+      if (sim.morsel) {
+        const mp = sim.morsel.pos;
+        lean(mp[0], mp[1], mp[2], school.pings.has(this.idx) ? 0.35 : 1.7);
+      } else if (school.food_target) {
+        const ft = school.food_target;
+        lean(ft[0], ft[1], ft[2], 0.9);
+      }
     } else if (school.mode === "hide") {
-      lean(school.hide_spot, 1.1);
+      const hs = school.hide_spot;
+      lean(hs[0], hs[1], hs[2], 1.1);
     } else if (school.mode === "school" && this.mote_idx !== null) {
-      lean(school.motePos(sim, this.mote_idx), 0.9);
+      const mp = school.motePos(sim, this.mote_idx);
+      lean(mp[0], mp[1], mp[2], 0.9);
     }
-    acc[0] += 0.25 * this.rng.normal();
-    acc[1] += 0.25 * 0.3 * this.rng.normal();
-    acc[2] += 0.25 * this.rng.normal();
-    const out = [0, 1, 2].map((i) =>
-      Math.max(Clownfish.SOFT_MIN[i] - this.p[i], 0) +
-      Math.max(this.p[i] - Clownfish.SOFT_MAX[i], 0));
-    const pull = clamp(Math.hypot(...out) / 0.4, 0, 1);
-    if (pull > 0) lean(Clownfish.HOME, 2.0 * pull);
+    ax += 0.25 * this.rng.normal();
+    ay += 0.25 * 0.3 * this.rng.normal();
+    az += 0.25 * this.rng.normal();
+    const outx = Math.max(Clownfish.SOFT_MIN[0] - this.p[0], 0) +
+                 Math.max(this.p[0] - Clownfish.SOFT_MAX[0], 0);
+    const outy = Math.max(Clownfish.SOFT_MIN[1] - this.p[1], 0) +
+                 Math.max(this.p[1] - Clownfish.SOFT_MAX[1], 0);
+    const outz = Math.max(Clownfish.SOFT_MIN[2] - this.p[2], 0) +
+                 Math.max(this.p[2] - Clownfish.SOFT_MAX[2], 0);
+    const pull = clamp(Math.hypot(outx, outy, outz) / 0.4, 0, 1);
+    if (pull > 0)
+      lean(Clownfish.HOME[0], Clownfish.HOME[1], Clownfish.HOME[2],
+           2.0 * pull);
     this.dart_t -= dt;
     if (this.dart_t <= 0) {
       this.v[0] += Math.cos(this.a) * 1.0;
@@ -541,23 +591,25 @@ class Minnow {
     }
     const targetSpeed = this.burst_t > 0 ? 1.6 : 0.55;
     if (this.burst_t > 0) this.burst_t -= dt;
-    for (let i = 0; i < 3; i++) this.v[i] += acc[i] * dt;
-    const speed = Math.hypot(...this.v);
+    this.v[0] += ax * dt; this.v[1] += ay * dt; this.v[2] += az * dt;
+    const speed = Math.hypot(this.v[0], this.v[1], this.v[2]);
     if (speed > 1e-6) {
       let want = speed < targetSpeed ? targetSpeed : speed;
       want = Math.min(want, 1.7);
-      const scaled = speed + (want - speed) * Math.min(1.0, 2.0 * dt);
-      for (let i = 0; i < 3; i++) this.v[i] = this.v[i] / speed * scaled;
+      const scaled = (speed + (want - speed) *
+        Math.min(1.0, 2.0 * dt)) / speed;
+      this.v[0] *= scaled; this.v[1] *= scaled; this.v[2] *= scaled;
     }
-    this.v = this.v.map((x) => clamp(x, -1.7, 1.7));
-    this.p = this.p.map((x, i) => x + this.v[i] * dt);
-    const clamped = this.p.map((x, i) =>
-      clamp(x, Clownfish.BOX_MIN[i], Clownfish.BOX_MAX[i]));
-    if (clamped.some((x, i) => x !== this.p[i])) {
-      this.p = clamped;
-      this.v = this.v.map((x) => x * 0.5);
+    let clamped = false;
+    for (let i = 0; i < 3; i++) {
+      this.v[i] = clamp(this.v[i], -1.7, 1.7);
+      this.p[i] += this.v[i] * dt;
+      const c = clamp(this.p[i], Clownfish.BOX_MIN[i],
+                      Clownfish.BOX_MAX[i]);
+      if (c !== this.p[i]) { this.p[i] = c; clamped = true; }
     }
-    const sp = Math.hypot(...this.v);
+    if (clamped) { this.v[0] *= 0.5; this.v[1] *= 0.5; this.v[2] *= 0.5; }
+    const sp = Math.hypot(this.v[0], this.v[1], this.v[2]);
     if (sp > 0.05) {
       this.a = Math.atan2(this.v[2], this.v[0]);
       this.th = clamp(Math.asin(clamp(this.v[1] / Math.max(sp, 1e-6),
@@ -609,17 +661,28 @@ class MinnowSchool {
   removeFish(k) {
     for (let i = 0; i < Math.min(k, this.fish.length); i++) this.fish.pop();
   }
+  /* centre/avgVel write into reused scratch: steer() asks for both
+     per fish per step, and the map/reduce versions allocated
+     several arrays every ask. Callers read values immediately. */
   centre() {
-    if (!this.fish.length) return [...this._centre];
-    this._centre = [0, 1, 2].map((i) =>
-      this.fish.reduce((s, f) => s + f.p[i], 0) / this.fish.length);
-    return this._centre;
+    const c = this._centre, n = this.fish.length;
+    if (!n) return c;
+    let x = 0, y = 0, z = 0;
+    for (const f of this.fish) { x += f.p[0]; y += f.p[1]; z += f.p[2]; }
+    c[0] = x / n; c[1] = y / n; c[2] = z / n;
+    return c;
   }
   avgVel(skip) {
-    const vs = this.fish.filter((f) => f !== skip);
-    if (!vs.length) return [0, 0, 0];
-    return [0, 1, 2].map((i) =>
-      vs.reduce((s, f) => s + f.v[i], 0) / vs.length);
+    if (!this._avgV) this._avgV = [0, 0, 0];
+    const out = this._avgV;
+    let x = 0, y = 0, z = 0, n = 0;
+    for (const f of this.fish) {
+      if (f === skip) continue;
+      x += f.v[0]; y += f.v[1]; z += f.v[2]; n++;
+    }
+    if (!n) { out[0] = out[1] = out[2] = 0; return out; }
+    out[0] = x / n; out[1] = y / n; out[2] = z / n;
+    return out;
   }
   spread() {
     if (!this.fish.length) return [0, 0];
@@ -629,8 +692,12 @@ class MinnowSchool {
             Math.max(...ds)];
   }
   motePos(sim, idx) {
-    const m = MOTES[idx], o = sim.anemone.off;
-    return [m[0] + o[idx * 3], m[1] + o[idx * 3 + 1], m[2] + o[idx * 3 + 2]];
+    if (!this._moteP) this._moteP = [0, 0, 0];
+    const m = MOTES[idx], o = sim.anemone.off, out = this._moteP;
+    out[0] = m[0] + o[idx * 3];
+    out[1] = m[1] + o[idx * 3 + 1];
+    out[2] = m[2] + o[idx * 3 + 2];
+    return out;
   }
   ping(fish, sim) {
     const m = sim.morsel;
@@ -655,7 +722,10 @@ class MinnowSchool {
   chooseMote(sim, fish) {
     let best = null, bestD = Infinity;
     const off = sim.anemone.off;
-    const bankSpots = Object.keys(this.bank.data.plankton).map(spotPos);
+    if (!this.bank._planktonSpots)
+      this.bank._planktonSpots =
+        Object.keys(this.bank.data.plankton).map(spotPos);
+    const bankSpots = this.bank._planktonSpots;
     for (let idx = 0; idx < MOTES.length; idx++) {
       if (this.plankton_eaten.has(idx)) continue;
       const m = MOTES[idx], oo = idx * 3;
@@ -692,12 +762,14 @@ class MinnowSchool {
   feedingStep(sim) {
     this.trackPiece(sim);
     const m = sim.morsel;
-    if (m && this.mode !== "hide" && this.fish.length &&
-        (this.pings.size ||
-         Math.min(...this.fish.map((f) => dist3(m.pos, f.p))) < 1.2)) {
-      this.mode = "food"; this.food_target = null;
+    if (m && this.mode !== "hide" && this.fish.length) {
+      let near = this.pings.size > 0;
+      if (!near)
+        for (const f of this.fish)
+          if (dist3(m.pos, f.p) < 1.2) { near = true; break; }
+      if (near) { this.mode = "food"; this.food_target = null; }
     }
-    for (const [idx, t] of [...this.plankton_eaten])
+    for (const [idx, t] of this.plankton_eaten)
       if (sim.time >= t) this.plankton_eaten.delete(idx);
     for (const f of this.fish) {
       if (sim.time <= f.fed_until || this.mode !== "school") {
@@ -822,6 +894,12 @@ function currentAt(x, y, z, t, out) {
 }
 
 class Anemone {
+  static LIFE_U = Array.from({ length: NODES },
+    (_, j) => (j / (NODES - 1)) ** 0.7);
+  static COS_5U = Array.from({ length: NODES },
+    (_, j) => Math.cos(5.0 * j / (NODES - 1)));
+  static SIN_5U = Array.from({ length: NODES },
+    (_, j) => Math.sin(5.0 * j / (NODES - 1)));
   constructor(centre) {
     this.centre = centre;
     const a = mulberry(11), b = mulberry(31);
@@ -902,27 +980,43 @@ class Anemone {
   }
   step(place, yaw, roll, earlier, t) {
     const x = this.x, v = this.v;
-    const prev = Float32Array.from(x);
-    const touched = new Uint8Array(ARMS * NODES);
-    const flow = [0, 0, 0];
-    const fishVel = place.map((p, k) => (p - earlier[k]) / STEP);
+    /* reused scratch: copying the whole arm state into fresh
+       buffers every 1/60 s was steady GC pressure for nothing */
+    if (!this._prev) {
+      this._prev = new Float32Array(x.length);
+      this._touched = new Uint8Array(ARMS * NODES);
+      this._flow = [0, 0, 0];
+    }
+    const prev = this._prev; prev.set(x);
+    const touched = this._touched; touched.fill(0);
+    const flow = this._flow;
+    const fv0 = (place[0] - earlier[0]) / STEP;
+    const fv1 = (place[1] - earlier[1]) / STEP;
+    const fv2 = (place[2] - earlier[2]) / STEP;
     for (let i = 0; i < ARMS; i++) {
+      /* beat phase per arm; sin(base - 5u) from the per-node table
+         instead of two sin() per node */
+      const base0 = this.beat[i][0] * TAU / REF * t + this.phase[i][0];
+      const base1 = this.beat[i][1] * TAU / REF * t + this.phase[i][1];
+      const sinB0 = Math.sin(base0), cosB0 = Math.cos(base0);
+      const sinB1 = Math.sin(base1), cosB1 = Math.cos(base1);
       for (let j = 0; j < NODES; j++) {
         const o = (i * NODES + j) * 3;
         currentAt(x[o], x[o + 1], x[o + 2], t, flow);
         const dx = x[o] - place[0], dy = x[o + 1] - place[1],
               dz = x[o + 2] - place[2];
         const near = Math.exp(-(dx * dx + dy * dy + dz * dz) / 0.10);
-        const u = j / (NODES - 1);
-        const beat0 = this.beat[i][0] * TAU / REF * t - 5.0 * u + this.phase[i][0];
-        const beat1 = this.beat[i][1] * TAU / REF * t - 5.0 * u + this.phase[i][1];
-        const life = 0.34 * u ** 0.7;
-        for (let k = 0; k < 3; k++) {
-          flow[k] += 0.9 * near * fishVel[k] +
-            life * (Math.sin(beat0) * this.side[i][k] +
-                    0.7 * Math.sin(beat1) * this.fore[i][k]);
-          v[o + k] += this.drag[j] * (flow[k] - v[o + k]) * STEP;
-        }
+        const life = 0.34 * Anemone.LIFE_U[j];
+        const cos5u = Anemone.COS_5U[j], sin5u = Anemone.SIN_5U[j];
+        const sb0 = life * (sinB0 * cos5u - cosB0 * sin5u);
+        const sb1 = 0.7 * life * (sinB1 * cos5u - cosB1 * sin5u);
+        const side = this.side[i], fore = this.fore[i], dragJ = this.drag[j];
+        flow[0] += 0.9 * near * fv0 + sb0 * side[0] + sb1 * fore[0];
+        flow[1] += 0.9 * near * fv1 + sb0 * side[1] + sb1 * fore[1];
+        flow[2] += 0.9 * near * fv2 + sb0 * side[2] + sb1 * fore[2];
+        v[o] += dragJ * (flow[0] - v[o]) * STEP;
+        v[o + 1] += dragJ * (flow[1] - v[o + 1]) * STEP;
+        v[o + 2] += dragJ * (flow[2] - v[o + 2]) * STEP;
         if (j === 0) { v[o] = v[o + 1] = v[o + 2] = 0; }
         x[o] += v[o] * STEP; x[o + 1] += v[o + 1] * STEP; x[o + 2] += v[o + 2] * STEP;
       }
@@ -1032,15 +1126,16 @@ class Anemone {
     }
     /* wake sparks behind the tail at speed */
     this.owed += WAKE_RATE * clamp((speed - 0.50) / 0.30, 0, 1) * STEP;
-    const heading = place.map((p, k) => p - earlier[k]);
-    const hn = Math.max(Math.hypot(...heading), 1e-9);
+    const hx = place[0] - earlier[0], hy = place[1] - earlier[1],
+          hz = place[2] - earlier[2];
+    const hn = Math.max(Math.hypot(hx, hy, hz), 1e-9);
     while (this.owed >= 1) {
       this.owed -= 1;
       const k = this.dice.int(WAKE), o = k * 3;
       const back = this.dice.uniform(0.30, 0.85);
-      this.wake[o] = place[0] - heading[0] / hn * back + this.dice.normal() * 0.07;
-      this.wake[o + 1] = place[1] - heading[1] / hn * back + this.dice.normal() * 0.20;
-      this.wake[o + 2] = place[2] - heading[2] / hn * back + this.dice.normal() * 0.16;
+      this.wake[o] = place[0] - hx / hn * back + this.dice.normal() * 0.07;
+      this.wake[o + 1] = place[1] - hy / hn * back + this.dice.normal() * 0.20;
+      this.wake[o + 2] = place[2] - hz / hn * back + this.dice.normal() * 0.16;
       this.born[k] = t;
     }
     for (let k = 0; k < WAKE; k++) this.wake[k * 3 + 1] += 0.04 * STEP;
@@ -1088,7 +1183,8 @@ class ReefSim {
     this.events = [];
     this._last_dart = -99.0;
     this.school = new MinnowSchool(this.rng, minnows, store.data.bank);
-    const { place, yaw, pitch } = this.fish.pose();
+    this._pose = { place: [0, 0, 0], yaw: 0, pitch: 0 };
+    const { place, yaw, pitch } = this.fish.poseInto(this._pose);
     for (let i = 0; i < 240; i++)
       this.anemone.step(place, yaw, pitch, this.fish.prev_p, 0);
   }
@@ -1115,14 +1211,17 @@ class ReefSim {
     } else {
       const m = this.morsel;
       m.age += dt;
-      m.pos = m.from.map((f, k) => f + PREY_DRIFT[k] * m.age);
-      m.pos[0] += 0.035 * Math.sin(2.3 * m.age);
-      m.pos[2] += 0.02 * Math.sin(1.7 * m.age + 1.0);
+      m.pos[0] = m.from[0] + PREY_DRIFT[0] * m.age +
+        0.035 * Math.sin(2.3 * m.age);
+      m.pos[1] = m.from[1] + PREY_DRIFT[1] * m.age;
+      m.pos[2] = m.from[2] + PREY_DRIFT[2] * m.age +
+        0.02 * Math.sin(1.7 * m.age + 1.0);
       const f = this.fish;
-      const mouth = f.p.map((p, k) => p + MOUTH *
-        [Math.cos(f.a) * Math.cos(f.th), Math.sin(f.th),
-         Math.sin(f.a) * Math.cos(f.th)][k]);
-      if (dist3(m.pos, mouth) < PREY_BITE) {
+      const mouthX = f.p[0] + MOUTH * Math.cos(f.a) * Math.cos(f.th);
+      const mouthY = f.p[1] + MOUTH * Math.sin(f.th);
+      const mouthZ = f.p[2] + MOUTH * Math.sin(f.a) * Math.cos(f.th);
+      if (Math.hypot(m.pos[0] - mouthX, m.pos[1] - mouthY,
+                     m.pos[2] - mouthZ) < PREY_BITE) {
         this.morsel_eaten = { pos: [...m.pos], t: this.time };
         this.morsel = null;
         this.next_morsel_at = this.rng.uniform(PREY_MIN_GAP, PREY_MAX_GAP);
@@ -1147,7 +1246,7 @@ class ReefSim {
   step(dt = STEP) {
     this.fish.step(dt, this);
     this.updateMorsel(dt);
-    const { place, yaw, pitch } = this.fish.pose();
+    const { place, yaw, pitch } = this.fish.poseInto(this._pose);
     this.anemone.step(place, yaw, pitch, this.fish.prev_p, this.time);
     this.camera.step(dt, this.fish);
     this.school.step(dt, this);
@@ -1196,7 +1295,7 @@ class ReefSim {
       clownfish_mode: this.fish.mode,
       clownfish_memories: this.life.count,
       school: { mode: this.school.mode, n: this.school.fish.length,
-        centre: this.school.centre(), spread_rms: rms, spread_max: mx,
+        centre: [...this.school.centre()], spread_rms: rms, spread_max: mx,
         piece_pings: this.school.pings.size,
         piece_needed: this.school.fish.length,
         devoured: this.school.devoured,
@@ -1357,7 +1456,21 @@ const FIN_PTS = (() => {
       pt.r = pt.b * 0.21 * (1 - 0.12 * pt.a * pt.a);
       pt.cosPhi = Math.cos(pt.phi);
       pt.sinPhi = Math.sin(pt.phi);
-    } else if (pt.kind === "dorsal" || pt.kind === "anal" ||
+    }
+    /* sway() folded to per-point constants (see swayAt below) */
+    {
+      let sPrime = null, swayDt = 0;
+      if (pt.kind === "dorsal") { sPrime = pt.s + pt.lean * pt.reach * pt.b; swayDt = 0.16 * pt.b; }
+      else if (pt.kind === "anal") { sPrime = pt.s + 0.7 * pt.reach * pt.b; swayDt = 0.18 * pt.b; }
+      else if (pt.kind === "pelvic") { sPrime = pt.s; swayDt = 0.2 * pt.b; }
+      if (sPrime !== null) {
+        pt.swayAmp = 0.014 + 0.105 * sPrime * sPrime;
+        pt.swayPhase = -3.4 * sPrime;
+        pt.swayDt = swayDt;
+        pt.swayTurn = (sPrime - 0.25) ** 2 * Math.sign(sPrime - 0.25);
+      }
+    }
+    if (pt.kind === "dorsal" || pt.kind === "anal" ||
                pt.kind === "pelvic") {
       pt.ox = pt.kind === "dorsal" ? pt.lean * pt.reach
         : pt.kind === "anal" ? 0.7 * pt.reach : 0.55 * pt.reach;
@@ -1372,30 +1485,39 @@ const FIN_PTS = (() => {
   return pts;
 })();
 
-function finPoint(pt, t, tailWalk, p, q) {
+/* sway(s', t - dt) with the frame's constants folded in:
+   hzK = TAU * min(SWIM.hz, 1), phase = SWIM.phase */
+function swayAt(pt, phase, hzK) {
+  return SWIM.effort * pt.swayAmp *
+      Math.sin(phase - hzK * pt.swayDt + pt.swayPhase) +
+    SWIM.turn * pt.swayTurn;
+}
+const PECT_Z = halfWidth(0.375) * 0.9;
+
+function finPoint(pt, t, tailWalk, tailSway, phase, hzK, p, q) {
   const { a, b } = pt;
   if (pt.kind === "dorsal") {
     p[0] = pt.s - 0.45 + pt.ox * b; p[1] = pt.rootY + pt.oy * b;
-    p[2] = sway(p[0] + 0.45, t - 0.16 * b) +
+    p[2] = swayAt(pt, phase, hzK) +
       0.05 * pt.b15 * Math.sin(TAU * 1.1 * t - 8 * a - 3 * pt.rear);
     q[0] = p[0] + pt.qx; q[1] = p[1] + pt.qy; q[2] = p[2];
   } else if (pt.kind === "anal") {
     p[0] = pt.s - 0.45 + pt.ox * b; p[1] = pt.rootY + pt.oy * b;
-    p[2] = sway(p[0] + 0.45, t - 0.18 * b) +
+    p[2] = swayAt(pt, phase, hzK) +
       0.045 * pt.b15 * Math.sin(TAU * 1.1 * t - 7 * a + 1.0);
     q[0] = p[0] + pt.qx; q[1] = p[1] + pt.qy; q[2] = p[2];
   } else if (pt.kind === "pelvic") {
     p[0] = pt.s - 0.45 + pt.ox * b + 0.05 * pt.b2 *
       Math.sin(TAU * 0.8 * t + 1.5 + pt.side);
     p[1] = pt.rootY + pt.oy * b;
-    p[2] = pt.side * 0.04 + pt.oz * b + sway(pt.s, t - 0.2 * b) +
+    p[2] = pt.side * 0.04 + pt.oz * b + swayAt(pt, phase, hzK) +
       0.04 * pt.b2 * Math.sin(TAU * 0.8 * t + pt.side + 2 * a);
     q[0] = p[0] + pt.qx; q[1] = p[1] + pt.qy;
     q[2] = p[2] + pt.qz;
   } else if (pt.kind === "tail") {
     p[0] = TAIL_ROOT + pt.span * pt.cosPhi * tailWalk.far[pt.j];
     p[1] = 0.075 * a * (1 - b) + pt.r * pt.sinPhi;
-    p[2] = sway(0.98, t) + pt.span * tailWalk.side[pt.j] +
+    p[2] = tailSway + pt.span * tailWalk.side[pt.j] +
       0.03 * pt.b2 * Math.sin(TAU * 0.95 * t - 4.2 + 2.5 * pt.absA);
     q[0] = p[0] + pt.cosPhi * 0.03;
     q[1] = p[1] + pt.sinPhi * 0.03;
@@ -1416,12 +1538,29 @@ function finPoint(pt, t, tailWalk, p, q) {
     const rayZ = axisZ * pt.cosPhi;
     p[0] = 0.375 - 0.45 + rayX * pt.r;
     p[1] = -0.07 + rayY * pt.r;
-    p[2] = side * halfWidth(0.375) * 0.9 + rayZ * pt.r -
+    p[2] = side * PECT_Z + rayZ * pt.r -
       side * 0.07 * pt.b2 * Math.cos(beat);
     q[0] = p[0] + rayX * 0.03; q[1] = p[1] + rayY * 0.03;
     q[2] = p[2] + rayZ * 0.03;
   }
 }
+
+/* flat twins: [x-ish..., colour, ...] per point, stride-friendly */
+const BODY_FLAT = (() => {
+  const n = BODY_PTS.length;
+  const flat = new Float32Array(n * 10);
+  const kind = new Uint8Array(n);
+  BODY_PTS.forEach((pt, i) => {
+    const o = i * 10;
+    flat[o] = pt.s; flat[o + 1] = pt.si; flat[o + 2] = pt.y;
+    flat[o + 3] = pt.z;
+    flat[o + 4] = pt.n[0]; flat[o + 5] = pt.n[1]; flat[o + 6] = pt.n[2];
+    flat[o + 7] = pt.col[0]; flat[o + 8] = pt.col[1];
+    flat[o + 9] = pt.col[2];
+    kind[i] = pt.kind;
+  });
+  return { flat, kind, n };
+})();
 
 const EYE_PTS = (() => {
   const pts = [];
@@ -1437,7 +1576,9 @@ const EYE_PTS = (() => {
         let col = u < 0.6 ? rgb(58, 34, 30) : rgb(255, 190, 96);
         if (u > 0.15 && u < 0.42 && Math.abs(k - 2.2) < 0.45)
           col = rgb(235, 225, 215);
-        pts.push({ s, y, z, col, lum: u < 0.6 ? 0.62 : 0.72 });
+        pts.push({ s, y, z, col, lum: u < 0.6 ? 0.62 : 0.72,
+          swayAmp: 0.014 + 0.105 * s * s, swayPhase: -3.4 * s, swayDt: 0,
+          swayTurn: (s - 0.25) ** 2 * Math.sign(s - 0.25) });
       }
     }
   }
@@ -1502,9 +1643,13 @@ function coralShape(seed) {
     const rng = mulberry(seed);
     const twigs = [], buds = [];
     const grow = (x, y, ang, length, level) => {
-      if (level === 0) { buds.push([x, y, rng() < 0.6]); return; }
+      if (level === 0) {
+        buds.push([x, y, rng() < 0.6, clamp(y, 0, Infinity) ** 1.5]);
+        return;
+      }
       const x1 = x + length * Math.sin(ang), y1 = y + length * Math.cos(ang);
-      twigs.push([x, y, x1, y1, level]);
+      twigs.push([x, y, x1, y1, level,
+        clamp(y, 0, Infinity) ** 1.5, clamp(y1, 0, Infinity) ** 1.5]);
       const spread = 0.35 + 0.3 * rng();
       grow(x1, y1, ang - spread, length * (0.62 + 0.2 * rng()), level - 1);
       grow(x1, y1, ang + spread * (0.7 + 0.5 * rng()),
@@ -1543,18 +1688,98 @@ const SAND_PTS = (() => {
   return pts;
 })();
 
+const ROCK_FLAT = (() => {
+  const n = ROCK_PTS.length;
+  const flat = new Float32Array(n * 7);
+  ROCK_PTS.forEach((pt, i) => {
+    const o = i * 7;
+    flat[o] = pt.p[0]; flat[o + 1] = pt.p[1]; flat[o + 2] = pt.p[2];
+    flat[o + 3] = pt.col[0]; flat[o + 4] = pt.col[1];
+    flat[o + 5] = pt.col[2]; flat[o + 6] = pt.lum;
+  });
+  return { flat, n };
+})();
+const SAND_FLAT = (() => {
+  const n = SAND_PTS.length;
+  const flat = new Float32Array(n * 8);
+  const glyph = new Uint8Array(n);
+  SAND_PTS.forEach((pt, i) => {
+    const o = i * 8;
+    flat[o] = pt.x; flat[o + 1] = pt.y; flat[o + 2] = pt.z;
+    flat[o + 3] = clamp(1.0 - (pt.z + 1.5) / 6.5, 0.15, 1.0);
+    flat[o + 4] = pt.ripple ? 0.56 : 0.36;
+    flat[o + 5] = pt.x * 5.0; flat[o + 6] = pt.z * 3.0;
+    flat[o + 7] = pt.z * 4.0 + pt.x;
+    glyph[i] = pt.ripple ? G_TILDE : G_DOT;
+  });
+  return { flat, glyph, n };
+})();
+
 /* ---- from points to letters ------------------------------------------
    The grid: chars + ink, painted on canvas by the renderer below.
    The camera keeps the subject near the middle, swings round the
    anemone on an arc (orbit) and leans towards it (tilt). */
-const BG_GLYPHS = new Set([0, ...".*~/+:;,".split("").map(glyphId)]);
-const MOTE_GLYPHS = new Set(".+*".split("").map(glyphId));
+const BG_GLYPHS = (() => {
+  const table = new Uint8Array(96);
+  table[0] = 1;
+  for (const ch of ".*~/+:;,") table[glyphId(ch)] = 1;
+  return table;
+})();
 const REEF_HUD = [150 / 255, 200 / 255, 170 / 255];
 const FILL_G = ".::;;ioo08".split("").map(glyphId);
+const HALF_VEC = (() => {
+  const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1];
+  const n = Math.hypot(...v);
+  return v.map((x) => x / n);
+})();
+/* broken-rim pattern per arm/sample, was a sin() per sample */
+const ANEM_BROKEN = (() => {
+  const table = new Uint8Array(ARMS * 18);
+  for (let i = 0; i < ARMS; i++)
+    for (let sIdx = 0; sIdx < 18; sIdx++)
+      table[i * 18 + sIdx] = Math.sin(sIdx * 1.17 + i * 2.1) > -0.86 ? 1 : 0;
+  return table;
+})();
+
+/* Adaptive quality tiers. The reef is ~24k point stamps a frame
+   into a few thousand cells, so the cheap levers, in order: fewer
+   glow passes, a coarser grid (bigger letters, same framing),
+   striding the point clouds (neighbours land in the same cell),
+   fewer anemone samples, a capped paint rate. Tier 0 is the full
+   picture; the controller below walks down only while frame time
+   says the device is struggling, and back up when it recovers.
+   grid: grid-size scale · stride: point-cloud stride ·
+   glowGL/glowCanvas: halo passes · dpr: backing-store cap ·
+   anem: arm samples · fpsCap: paint cap (0 = display rate) */
+const QUALITY_TIERS = [
+  { name: "full",     grid: 1.00, stride: 1, glowGL: 2, glowCanvas: 2,
+    dpr: 2.00, anem: 18, fpsCap: 0,  shaft: true,
+    moteStride: 1, sandStride: 1 },
+  { name: "balanced", grid: 0.85, stride: 2, glowGL: 1, glowCanvas: 2,
+    dpr: 1.50, anem: 14, fpsCap: 0,  shaft: true,
+    moteStride: 1, sandStride: 1 },
+  { name: "low",      grid: 0.70, stride: 3, glowGL: 0, glowCanvas: 1,
+    dpr: 1.25, anem: 10, fpsCap: 30, shaft: true,
+    moteStride: 2, sandStride: 2 },
+  { name: "potato",   grid: 0.55, stride: 4, glowGL: 0, glowCanvas: 0,
+    dpr: 1.00, anem: 8,  fpsCap: 24, shaft: false,
+    moteStride: 2, sandStride: 2 },
+];
+/* exp(-x^2) for the light shafts: ~10k exp() a frame became a
+   table read; 512 steps over |x| <= 2.2 is far below one ink step */
+const EXP_NEG_SQ = (() => {
+  const table = new Float32Array(512);
+  for (let i = 0; i < 512; i++) {
+    const x = i / 511 * 2.2;
+    table[i] = Math.exp(-x * x);
+  }
+  return table;
+})();
 
 class ReefView {
   constructor() {
     this.cols = 90; this.rows = 72; this.wide = false;
+    this.q = QUALITY_TIERS[0];
     this.alloc();
   }
   alloc() {
@@ -1601,14 +1826,22 @@ class ReefView {
     if (depth !== undefined) this.dmap[i] = depth;
   }
   textRow(r, line, col) {
-    for (let c = 0; c < Math.min(line.length, this.cols); c++)
-      this.setCell(c, r, glyphId(line[c]), col, 0);
+    const n = Math.min(line.length, this.cols), base = r * this.cols;
+    for (let c = 0; c < n; c++) {
+      const i = base + c;
+      this.chars[i] = line.charCodeAt(c) - 32;
+      this.ink[i * 3] = col[0]; this.ink[i * 3 + 1] = col[1];
+      this.ink[i * 3 + 2] = col[2];
+      this.dmap[i] = 0;
+    }
   }
 
   frame(sim, cameraName, userZoom) {
-    const t = sim.time, rows = this.rows, cols = this.cols;
-    this.chars.fill(0); this.ink.fill(0); this.owner.fill(0);
-    this.zbuf.fill(99); this.dmap.fill(99);
+    const t = sim.time, rows = this.rows, cols = this.cols, q = this.q;
+    const chars = this.chars, ink = this.ink, owner = this.owner;
+    const zbuf = this.zbuf, dmap = this.dmap;
+    chars.fill(0); ink.fill(0); owner.fill(0);
+    zbuf.fill(99); dmap.fill(99);
     const W = cols * CW;
     let scale, midY;
     if (this.wide) {
@@ -1642,31 +1875,33 @@ class ReefView {
     const tilt = -TILT * (camY - 0.15);
     const cs = Math.cos(swing), sn = Math.sin(swing);
     const ct = Math.cos(tilt), st = Math.sin(tilt);
-    const view = (p) => {
-      let x = p[0] - PIVOT[0], y = p[1] - PIVOT[1], z = p[2] - PIVOT[2];
-      const rx = cs * x + sn * z, rz = -sn * x + cs * z;
-      x = rx; z = rz;
-      const ry = ct * y - st * z, rz2 = st * y + ct * z;
-      return [x + PIVOT[0], ry + PIVOT[1], rz2 + PIVOT[2]];
+    /* view rotation V = tilt-about-x after swing-about-y, as scalars:
+       the stamp loops compose it with the fish pose once a frame
+       instead of re-deriving it per point through closures */
+    const v00 = cs, v01 = 0, v02 = sn;
+    const v10 = st * sn, v11 = ct, v12 = -st * cs;
+    const v20 = -ct * sn, v21 = st, v22 = ct * cs;
+    const viewXYZ = (px, py, pz, out) => {
+      const x = px - PIVOT[0], y = py - PIVOT[1], z = pz - PIVOT[2];
+      out[0] = v00 * x + v02 * z + PIVOT[0];
+      out[1] = v10 * x + v11 * y + v12 * z + PIVOT[1];
+      out[2] = v20 * x + v21 * y + v22 * z + PIVOT[2];
+      return out;
     };
-    const centre = view([camX + lead, camY, camZ]);
-    const near = view([camX, camY, camZ])[2];
-    scale *= ((CAM_D + near) / CAM_D) ** 0.85;
-    const project = (p) => {
-      const shrink = scale * CAM_D / (CAM_D + p[2]);
-      return [W / 2 + shrink * (p[0] - centre[0]),
-              midY - shrink * (p[1] - centre[1]), shrink];
-    };
-    const projectWorld = (p) => project(view(p));
+    if (!this._centre3) this._centre3 = [0, 0, 0];
+    const centre = viewXYZ(camX + lead, camY, camZ, this._centre3);
+    const nearZ = viewXYZ(camX, camY, camZ, [0, 0, 0])[2];
+    scale *= ((CAM_D + nearZ) / CAM_D) ** 0.85;
+    const halfW = W / 2, scaleD = scale * CAM_D;
     const projOut = [0, 0, 0, 0];
     const projectScalar = (px, py, pz) => {
-      let x = px - PIVOT[0], y = py - PIVOT[1], z = pz - PIVOT[2];
-      const rx = cs * x + sn * z; z = -sn * x + cs * z; x = rx;
-      const ry = ct * y - st * z; z = st * y + ct * z; y = ry;
-      const vz = z + PIVOT[2];
-      const shrink = scale * CAM_D / (CAM_D + vz);
-      projOut[0] = W / 2 + shrink * (x + PIVOT[0] - centre[0]);
-      projOut[1] = midY - shrink * (y + PIVOT[1] - centre[1]);
+      const x = px - PIVOT[0], y = py - PIVOT[1], z = pz - PIVOT[2];
+      const vx = v00 * x + v02 * z + PIVOT[0];
+      const vy = v10 * x + v11 * y + v12 * z + PIVOT[1];
+      const vz = v20 * x + v21 * y + v22 * z + PIVOT[2];
+      const shrink = scaleD / (CAM_D + vz);
+      projOut[0] = halfW + shrink * (vx - centre[0]);
+      projOut[1] = midY - shrink * (vy - centre[1]);
       projOut[2] = shrink;
       projOut[3] = vz;
       return projOut;
@@ -1679,9 +1914,11 @@ class ReefView {
         slideY * 0.3) % rows + rows) % rows);
       const c = Math.floor(((dx * cols + 0.25 * Math.sin(0.4 * t + dz * 9) -
         slideX * 0.3) % cols + cols) % cols);
-      const k = 0.5 + 0.5 * dz;
-      this.setCellRGB(c, r, glyphId("."),
-        64 / 255 * k, 84 / 255 * k, 112 / 255 * k, 4.0);
+      const k = 0.5 + 0.5 * dz, i = r * cols + c, i3 = i * 3;
+      chars[i] = G_DOT;
+      ink[i3] = 64 / 255 * k; ink[i3 + 1] = 84 / 255 * k;
+      ink[i3 + 2] = 112 / 255 * k;
+      dmap[i] = 4.0;
     }
     for (const [mx, my, mz, mw] of WATER_DOTS.motes) {
       const r = Math.floor(((my * rows - 0.3 * t * (0.4 + mz) +
@@ -1690,29 +1927,42 @@ class ReefView {
         slideX * 0.55) % cols + cols) % cols);
       const tw = Math.sin(t * (1.0 + 2.0 * mz) + mw * 40);
       const k = 0.5 + 0.5 * clamp(tw + 0.4, 0, 1);
-      this.setCellRGB(c, r, glyphId(tw > 0.7 ? "*" : "+"),
-        70 / 255 * k, 118 / 255 * k, 160 / 255 * k, 1.0);
+      const i = r * cols + c, i3 = i * 3;
+      chars[i] = tw > 0.7 ? G_STAR : G_PLUS;
+      ink[i3] = 70 / 255 * k; ink[i3 + 1] = 118 / 255 * k;
+      ink[i3 + 2] = 160 / 255 * k;
+      dmap[i] = 1.0;
     }
 
-    /* sand */
+    /* sand: flat points, precomputed fade/ripple/phase constants */
     {
-      const sandCol = rgb(168, 140, 98);
-      for (const pt of SAND_PTS) {
-        if (Math.abs(pt.x - camX) > 4.6) continue;
-        const pr = projectScalar(pt.x, pt.y, pt.z);
-        const c = Math.floor(pr[0] / CW), r = Math.floor(pr[1] / CH);
+      const sandR = 168 / 255, sandG = 140 / 255, sandB = 98 / 255;
+      const flat = SAND_FLAT.flat, glyphs = SAND_FLAT.glyph;
+      const w3t = W3 * t, w2t = W2 * t;
+      for (let pi = 0; pi < SAND_FLAT.n; pi += q.sandStride) {
+        const o = pi * 8, px = flat[o];
+        if (px - camX > 4.6 || camX - px > 4.6) continue;
+        const py = flat[o + 1], pz = flat[o + 2];
+        const qx = px - PIVOT[0], qy = py - PIVOT[1], qz = pz - PIVOT[2];
+        const vz = v20 * qx + v21 * qy + v22 * qz + PIVOT[2];
+        const shrink = scaleD / (CAM_D + vz);
+        const sx = halfW + shrink *
+          (v00 * qx + v02 * qz + PIVOT[0] - centre[0]);
+        const sy = midY - shrink *
+          (v10 * qx + v11 * qy + v12 * qz + PIVOT[1] - centre[1]);
+        const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
         if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
-        let fade = clamp(1.0 - (pt.z + 1.5) / 6.5, 0.15, 1.0);
-        const net = Math.sin(pt.x * 5.0 + 1.3 * Math.sin(pt.z * 3.0 + W3 * t)) *
-          Math.sin(pt.z * 4.0 - W2 * t + pt.x);
-        fade *= 1 + 1.1 * clamp(net, 0, 1) ** 2;
-        const k = (pt.ripple ? 0.56 : 0.36) * fade;
-        const i = r * cols + c;
-        this.chars[i] = glyphId(pt.ripple ? "~" : ".");
-        this.ink[i * 3] = sandCol[0] * k;
-        this.ink[i * 3 + 1] = sandCol[1] * k;
-        this.ink[i * 3 + 2] = sandCol[2] * k;
-        this.dmap[i] = pt.z;
+        const net = Math.sin(flat[o + 5] +
+            1.3 * Math.sin(flat[o + 6] + w3t)) *
+          Math.sin(flat[o + 7] - w2t);
+        const fade = flat[o + 3] *
+          (1 + 1.1 * (net > 0 ? net * net : 0));
+        const k = flat[o + 4] * fade;
+        const i = r * cols + c, i3 = i * 3;
+        chars[i] = glyphs[pi];
+        ink[i3] = sandR * k; ink[i3 + 1] = sandG * k;
+        ink[i3 + 2] = sandB * k;
+        dmap[i] = flat[o + 2];
       }
     }
 
@@ -1726,8 +1976,11 @@ class ReefView {
         const c = Math.floor((x0 + (x1 - x0) * fr) / CW);
         const r = Math.floor((y0 + (y1 - y0) * fr) / CH);
         if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
-        this.setCellRGB(c, r, g, cr, cg, cb, z);
-        this.owner[r * cols + c] = BACK;
+        const idx = r * cols + c, i3 = idx * 3;
+        chars[idx] = g;
+        ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+        dmap[idx] = z;
+        owner[idx] = BACK;
       }
     };
     for (const [x, y, z, size, tone, seed] of CORALS) {
@@ -1738,386 +1991,588 @@ class ReefView {
       const colR = tone[0] * toneK, colG = tone[1] * toneK;
       const colB = tone[2] * toneK;
       const { twigs, buds } = coralShape(seed);
-      const lean = (h) => 0.06 * Math.sin(W1 * t + 0.7 * seed) *
-        clamp(h, 0, Infinity) ** 1.5;
+      const leanAmp = 0.06 * Math.sin(W1 * t + 0.7 * seed);
       const sz = size * shrink;
-      for (const [x0, y0, x1, y1, level] of twigs) {
+      for (const [x0, y0, x1, y1, level, lean0, lean1] of twigs) {
         const k = 0.55 + 0.1 * (5 - level);
-        stroke(bx + sz * (x0 + lean(y0)), by - sz * y0,
-               bx + sz * (x1 + lean(y1)), by - sz * y1,
+        stroke(bx + sz * (x0 + leanAmp * lean0), by - sz * y0,
+               bx + sz * (x1 + leanAmp * lean1), by - sz * y1,
                colR * k, colG * k, colB * k, z);
       }
-      for (const [budX, budY, round] of buds) {
-        const c = Math.floor((bx + sz * (budX + lean(budY))) / CW);
+      const budR = Math.min(colR * 1.5, 1), budG = Math.min(colG * 1.5, 1),
+            budB = Math.min(colB * 1.5, 1);
+      for (const [budX, budY, round, leanK] of buds) {
+        const c = Math.floor((bx + sz * (budX + leanAmp * leanK)) / CW);
         const r = Math.floor((by - sz * budY) / CH);
         if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
-        this.setCellRGB(c, r, glyphId(round ? "o" : "*"),
-          Math.min(colR * 1.5, 1), Math.min(colG * 1.5, 1),
-          Math.min(colB * 1.5, 1), z);
-        this.owner[r * cols + c] = BACK;
+        const idx = r * cols + c, i3 = idx * 3;
+        chars[idx] = round ? G_O : G_STAR;
+        ink[i3] = budR; ink[i3 + 1] = budG; ink[i3 + 2] = budB;
+        dmap[idx] = z;
+        owner[idx] = BACK;
       }
     }
 
-    /* the fish, posed */
-    const { place, yaw, pitch } = f.pose();
+    /* the fish, posed. Pose rotation R = yaw after pitch; the stamp
+       matrix M = V·R and its translation are composed ONCE, so each
+       of the ~24k points is a handful of multiplies and a cell test
+       instead of posed()+view()+project() closure calls. */
+    if (!this._pose) this._pose = { place: [0, 0, 0], yaw: 0, pitch: 0 };
+    const { place, yaw, pitch } = f.poseInto(this._pose);
     SWIM.effort = Math.min(0.5 + 1.25 * f.e, 2.0);
     SWIM.turn = clamp(0.11 * f.spin, -0.2, 0.2);
     SWIM.phase = f.phi; SWIM.hz = f.hz; SWIM.t = t;
     SWIM.brake = clamp(1.6 * f.slowing, 0, 0.7);
+    const phase = SWIM.phase, hzK = TAU * Math.min(SWIM.hz, 1.0);
     /* a bent spine is no longer than a straight one */
-    const along = [], reach = [0];
-    for (let i = 0; i < 76; i++) along.push(i / 75 * 1.5);
-    const swayAlong = along.map((s) => sway(s, t));
-    for (let i = 1; i < 76; i++) {
-      const slope = (swayAlong[i] - swayAlong[i - 1]) / (along[i] - along[i - 1]);
-      reach.push(reach[i - 1] +
-        (along[i] - along[i - 1]) / Math.sqrt(1 + slope * slope));
+    if (!this._reach) {
+      this._reach = new Float32Array(76);
+      this._swayAlong = new Float32Array(76);
+      this._reachS = new Float32Array(132);
+      this._swayS = new Float32Array(132);
     }
-    const bodyEnd = interp(along, reach, 0.98) - 0.45;
+    const reach = this._reach, swayAlong = this._swayAlong;
+    for (let i = 0; i < 76; i++) swayAlong[i] = sway(i / 75 * 1.5, t);
+    reach[0] = 0;
+    for (let i = 1; i < 76; i++) {
+      const slope = (swayAlong[i] - swayAlong[i - 1]) / 0.02;
+      reach[i] = reach[i - 1] + 0.02 / Math.sqrt(1 + slope * slope);
+    }
+    const reachAt = (sv) => {
+      const fr = clamp(sv / 0.02, 0, 74.999);
+      const i = Math.floor(fr);
+      return reach[i] + (reach[i + 1] - reach[i]) * (fr - i);
+    };
+    const bodyEnd = reachAt(0.98) - 0.45;
+    const reachS = this._reachS, swayS = this._swayS;
+    for (let i = 0; i < 132; i++) {
+      reachS[i] = reachAt(i / 131);
+      swayS[i] = sway(i / 131, t);
+    }
     const cYaw = Math.cos(yaw), sYaw = Math.sin(yaw);
     const cPitch = Math.cos(pitch), sPitch = Math.sin(pitch);
-    const tmpA = [0, 0, 0], tmpB = [0, 0, 0], tmpN = [0, 0, 0];
-    const reachAt = (s) => {
-      const f = clamp(s / 0.02, 0, 74.999);
-      const i = Math.floor(f);
-      return reach[i] + (reach[i + 1] - reach[i]) * (f - i);
-    };
-    const posed = (p, isVec, out) => {
-      let x = p[0]; const y = p[1], z = p[2];
-      if (!isVec)
-        x = x > TAIL_ROOT ? bodyEnd + x - TAIL_ROOT
-                          : reachAt(x + 0.45) - 0.45;
-      /* rot_z(pitch) then rot_y(yaw) */
-      const rx = cPitch * x - sPitch * y, ry = sPitch * x + cPitch * y;
-      out[0] = cYaw * rx + sYaw * z + (isVec ? 0 : place[0]);
-      out[1] = ry + (isVec ? 0 : place[1]);
-      out[2] = -sYaw * rx + cYaw * z + (isVec ? 0 : place[2]);
-      return out;
-    };
-    /* scalar view+project: no allocation in the hot stamp loop */
-    const stampPoint = (worldP, worldQ, cr, cg, cb, lum, kind, isRay) => {
-      let x = worldP[0] - PIVOT[0], y = worldP[1] - PIVOT[1],
-          z = worldP[2] - PIVOT[2];
-      const rx = cs * x + sn * z; z = -sn * x + cs * z; x = rx;
-      const ry = ct * y - st * z; z = st * y + ct * z; y = ry;
-      const vz = z + PIVOT[2];
-      const shrink = scale * CAM_D / (CAM_D + vz);
-      const sx = W / 2 + shrink * (x + PIVOT[0] - centre[0]);
-      const sy = midY - shrink * (y + PIVOT[1] - centre[1]);
+    /* R rows */
+    const r00 = cYaw * cPitch, r01 = -cYaw * sPitch, r02 = sYaw;
+    const r10 = sPitch, r11 = cPitch, r12 = 0;
+    const r20 = -sYaw * cPitch, r21 = sYaw * sPitch, r22 = cYaw;
+    /* M = V·R, T = V·(place - PIVOT) + PIVOT */
+    const m00 = v00 * r00 + v02 * r20, m01 = v00 * r01 + v02 * r21,
+          m02 = v00 * r02 + v02 * r22;
+    const m10 = v10 * r00 + v11 * r10 + v12 * r20,
+          m11 = v10 * r01 + v11 * r11 + v12 * r21,
+          m12 = v10 * r02 + v12 * r22;
+    const m20 = v20 * r00 + v21 * r10 + v22 * r20,
+          m21 = v20 * r01 + v21 * r11 + v22 * r21,
+          m22 = v20 * r02 + v22 * r22;
+    const dpx = place[0] - PIVOT[0], dpy = place[1] - PIVOT[1],
+          dpz = place[2] - PIVOT[2];
+    const tX = v00 * dpx + v02 * dpz + PIVOT[0];
+    const tY = v10 * dpx + v11 * dpy + v12 * dpz + PIVOT[1];
+    const tZ = v20 * dpx + v21 * dpy + v22 * dpz + PIVOT[2];
+    /* light in fish-local space: lit = n · (Rᵀ·LIGHT), same for glint */
+    const llx = r00 * LIGHT[0] + r10 * LIGHT[1] + r20 * LIGHT[2];
+    const lly = r01 * LIGHT[0] + r11 * LIGHT[1] + r21 * LIGHT[2];
+    const llz = r02 * LIGHT[0] + r22 * LIGHT[2];
+    const hlx = r00 * HALF_VEC[0] + r10 * HALF_VEC[1] + r20 * HALF_VEC[2];
+    const hly = r01 * HALF_VEC[0] + r11 * HALF_VEC[1] + r21 * HALF_VEC[2];
+    const hlz = r02 * HALF_VEC[0] + r22 * HALF_VEC[2];
+    /* glint: face turned to us, a highlight slides over the flank */
+    const facing = ease((-sYaw * cPitch - 0.35) / 0.45);
+    const shineK = 0.25 + 0.75 * facing;
+    const stride = q.stride;
+
+    /* body: flat points, fully inline stamp */
+    {
+      const flat = BODY_FLAT.flat, kinds = BODY_FLAT.kind;
+      for (let pi = 0; pi < BODY_FLAT.n; pi += stride) {
+        const o = pi * 10, si = flat[o + 1] | 0;
+        const lx = reachS[si] - 0.45, ly = flat[o + 2];
+        const lz = flat[o + 3] + swayS[si];
+        const vz = m20 * lx + m21 * ly + m22 * lz + tZ;
+        const shrink = scaleD / (CAM_D + vz);
+        const sx = halfW + shrink *
+          (m00 * lx + m01 * ly + m02 * lz + tX - centre[0]);
+        const sy = midY - shrink *
+          (m10 * lx + m11 * ly + m12 * lz + tY - centre[1]);
+        const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
+        if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+        const i = r * cols + c;
+        if (vz >= zbuf[i]) continue;
+        const nx = flat[o + 4], ny = flat[o + 5], nz = flat[o + 6];
+        let lit = nx * llx + ny * lly + nz * llz;
+        lit = lit < 0 ? 0 : lit > 1 ? 1 : lit;
+        let spec = nx * hlx + ny * hly + nz * hlz;
+        spec = spec < 0 ? 0 : spec > 1 ? 1 : spec;
+        const s2 = spec * spec, s4 = s2 * s2;
+        const shine = s4 * s4 * s4 * s2 * shineK;   /* spec^14 */
+        const kind = kinds[pi];
+        let lum, toneK, shineAdd;
+        if (kind === 2) { lum = 0.42; toneK = 1.0; shineAdd = 0; }
+        else if (kind === 1) {
+          lum = 0.86 + 0.14 * lit; toneK = 0.82 + 0.18 * lit;
+          shineAdd = 0.75 * shine;
+        } else {
+          lum = 0.66 + 0.3 * lit; toneK = 0.42 + 0.58 * lit;
+          shineAdd = 0.75 * shine;
+        }
+        lum += 0.3 * shine;
+        if (lum > 1) lum = 1;
+        const rampIdx = Math.floor((1 - lum) ** 1.3 * (RAMP.length - 1));
+        chars[i] = RAMP_G[rampIdx < 0 ? 0 :
+          rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
+        const i3 = i * 3;
+        let cr = flat[o + 7] * toneK + shineAdd;
+        let cg = flat[o + 8] * toneK + shineAdd;
+        let cb = flat[o + 9] * toneK + shineAdd;
+        ink[i3] = cr > 1 ? 1 : cr;
+        ink[i3 + 1] = cg > 1 ? 1 : cg;
+        ink[i3 + 2] = cb > 1 ? 1 : cb;
+        owner[i] = FISH;
+        zbuf[i] = vz;
+        dmap[i] = vz;
+      }
+    }
+
+    /* scalar stamp through M for fins and eyes (ray = line glyph
+       from p towards q, like the fin sheets) */
+    const stampM = (px, py, pz, qx, qy, qz, cr, cg, cb, lum, kind,
+                    isRay) => {
+      const lx = px > TAIL_ROOT ? bodyEnd + px - TAIL_ROOT
+                                : reachAt(px + 0.45) - 0.45;
+      const vz = m20 * lx + m21 * py + m22 * pz + tZ;
+      const shrink = scaleD / (CAM_D + vz);
+      const sx = halfW + shrink *
+        (m00 * lx + m01 * py + m02 * pz + tX - centre[0]);
+      const sy = midY - shrink *
+        (m10 * lx + m11 * py + m12 * pz + tY - centre[1]);
       const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
       if (c < 0 || c >= cols || r < 0 || r >= rows) return;
       const i = r * cols + c;
-      if (vz >= this.zbuf[i]) return;
+      if (vz >= zbuf[i]) return;
       let g;
       if (isRay) {
-        let qx0 = worldQ[0] - PIVOT[0], qy0 = worldQ[1] - PIVOT[1],
-            qz0 = worldQ[2] - PIVOT[2];
-        const qrx = cs * qx0 + sn * qz0; qz0 = -sn * qx0 + cs * qz0; qx0 = qrx;
-        const qry = ct * qy0 - st * qz0; qz0 = st * qy0 + ct * qz0; qy0 = qry;
-        const qshrink = scale * CAM_D / (CAM_D + qz0 + PIVOT[2]);
-        const qx = W / 2 + qshrink * (qx0 + PIVOT[0] - centre[0]);
-        const qy = midY - qshrink * (qy0 + PIVOT[1] - centre[1]);
-        g = lineGlyph(qx - sx, qy - sy);
-      } else if (kind === BACK) {
-        g = ROCK_G[clamp(Math.floor(lum * ROCK_G.length), 0, ROCK_G.length - 1)];
+        const lqx = qx > TAIL_ROOT ? bodyEnd + qx - TAIL_ROOT
+                                   : reachAt(qx + 0.45) - 0.45;
+        const qvz = m20 * lqx + m21 * qy + m22 * qz + tZ;
+        const qshrink = scaleD / (CAM_D + qvz);
+        const qsx = halfW + qshrink *
+          (m00 * lqx + m01 * qy + m02 * qz + tX - centre[0]);
+        const qsy = midY - qshrink *
+          (m10 * lqx + m11 * qy + m12 * qz + tY - centre[1]);
+        g = lineGlyph(qsx - sx, qsy - sy);
       } else {
-        g = glyphId(RAMP[clamp(Math.floor((1 - lum) ** 1.3 *
-          (RAMP.length - 1)), 0, RAMP.length - 1)]);
+        const rampIdx = Math.floor((1 - lum) ** 1.3 * (RAMP.length - 1));
+        g = RAMP_G[rampIdx < 0 ? 0 :
+          rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
       }
-      this.chars[i] = g;
-      this.ink[i * 3] = cr; this.ink[i * 3 + 1] = cg;
-      this.ink[i * 3 + 2] = cb;
-      this.owner[i] = kind;
-      this.zbuf[i] = vz;
-      this.dmap[i] = vz;
+      chars[i] = g;
+      const i3 = i * 3;
+      ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+      owner[i] = kind;
+      zbuf[i] = vz;
+      dmap[i] = vz;
     };
-    /* glint: face turned to us, a highlight slides over the flank */
-    const faceDir = posed([-1, 0, 0], true, [0, 0, 0]);
-    const facing = ease((-faceDir[2] - 0.35) / 0.45);
-    const halfVec = (() => {
-      const v = [LIGHT[0], LIGHT[1], LIGHT[2] - 1];
-      const n = Math.hypot(...v); return v.map((x) => x / n);
-    })();
-    const localTmp = [0, 0, 0];
-    if (!this._swayS) this._swayS = new Float32Array(132);
-    const swayS = this._swayS;
-    for (let i = 0; i < 132; i++) swayS[i] = sway(i / 131, t);
-    for (const pt of BODY_PTS) {
-      localTmp[0] = pt.s - 0.45; localTmp[1] = pt.y;
-      localTmp[2] = pt.z + swayS[pt.si];
-      const world = posed(localTmp, false, tmpA);
-      const normal = posed(pt.n, true, tmpN);
-      const lit = clamp(normal[0] * LIGHT[0] + normal[1] * LIGHT[1] +
-                        normal[2] * LIGHT[2], 0, 1);
-      const shine = clamp(normal[0] * halfVec[0] + normal[1] * halfVec[1] +
-                          normal[2] * halfVec[2], 0, 1) ** 14 *
-        (0.25 + 0.75 * facing);
-      const shade = 0.42 + 0.58 * lit;
-      let lum = pt.kind === 2 ? 0.42
-        : pt.kind === 1 ? 0.86 + 0.14 * lit : 0.66 + 0.3 * lit;
-      const toneK = pt.kind === 2 ? 1.0
-        : pt.kind === 1 ? 0.82 + 0.18 * lit : shade;
-      const shineAdd = pt.kind !== 2 ? 0.75 * shine : 0;
-      lum = clamp(lum + 0.3 * shine, 0, 1);
-      stampPoint(world, world,
-        clamp(pt.col[0] * toneK + shineAdd, 0, 1),
-        clamp(pt.col[1] * toneK + shineAdd, 0, 1),
-        clamp(pt.col[2] * toneK + shineAdd, 0, 1),
-        lum, FISH, false);
-    }
+
     /* tail walk: the fin blade bends with the wave, does not stretch */
-    const tailWalk = { far: [0], side: [0] };
-    {
-      const out = [], here = [], swayHere = [];
-      for (let j = 0; j < 46; j++) {
-        out.push(j / 45);
-        here.push(0.98 + 0.31 * out[j]);
-        swayHere.push(sway(here[j], t - 0.12 * out[j]));
-      }
-      let farAcc = 0, sideAcc = 0;
-      for (let j = 1; j < 46; j++) {
-        const slope = (swayHere[j] - swayHere[j - 1]) /
-          (here[j] - here[j - 1]) * (1 + 0.3 * out[j]);
-        const turn = clamp(Math.atan(slope), -0.95, 0.95);
-        const step = out[j] - out[j - 1];
-        farAcc += Math.cos(turn) * step;
-        sideAcc += Math.sin(turn) * step;
-        tailWalk.far.push(farAcc);
-        tailWalk.side.push(sideAcc);
-      }
+    if (!this._tailFar) {
+      this._tailFar = new Float32Array(46);
+      this._tailSide = new Float32Array(46);
+      this._tailSway = new Float32Array(46);
+      this._tailWalk = { far: this._tailFar, side: this._tailSide };
     }
+    const tailWalk = this._tailWalk, tailSwayArr = this._tailSway;
+    for (let j = 0; j < 46; j++)
+      tailSwayArr[j] = sway(0.98 + 0.31 * (j / 45), t - 0.12 * (j / 45));
+    tailWalk.far[0] = 0; tailWalk.side[0] = 0;
+    for (let j = 1; j < 46; j++) {
+      const out = j / 45;
+      const slope = (tailSwayArr[j] - tailSwayArr[j - 1]) /
+        (0.31 / 45) * (1 + 0.3 * out);
+      const turn = clamp(Math.atan(slope), -0.95, 0.95);
+      tailWalk.far[j] = tailWalk.far[j - 1] + Math.cos(turn) / 45;
+      tailWalk.side[j] = tailWalk.side[j - 1] + Math.sin(turn) / 45;
+    }
+    const tailSway = sway(0.98, t);
     const finP = [0, 0, 0], finQ = [0, 0, 0];
-    for (const pt of FIN_PTS) {
-      finPoint(pt, t, tailWalk, finP, finQ);
-      stampPoint(posed(finP, false, tmpA), posed(finQ, false, tmpB),
+    for (let pi = 0; pi < FIN_PTS.length; pi += stride) {
+      const pt = FIN_PTS[pi];
+      finPoint(pt, t, tailWalk, tailSway, phase, hzK, finP, finQ);
+      stampM(finP[0], finP[1], finP[2], finQ[0], finQ[1], finQ[2],
         pt.col[0], pt.col[1], pt.col[2], pt.lum, FIN, true);
     }
-    for (const pt of EYE_PTS) {
-      localTmp[0] = pt.s - 0.45; localTmp[1] = pt.y;
-      localTmp[2] = pt.z + sway(pt.s, t);
-      const world = posed(localTmp, false, tmpA);
-      world[2] -= 0.004;
-      stampPoint(world, world, pt.col[0], pt.col[1], pt.col[2],
-        pt.lum, FISH, false);
+    const eyeStride = stride > 2 ? 2 : 1;
+    for (let pi = 0; pi < EYE_PTS.length; pi += eyeStride) {
+      const pt = EYE_PTS[pi];
+      stampM(pt.s - 0.45, pt.y, pt.z + swayAt(pt, phase, hzK) - 0.004,
+        0, 0, 0, pt.col[0], pt.col[1], pt.col[2], pt.lum, FISH, false);
     }
-    for (const pt of ROCK_PTS)
-      stampPoint(pt.p, pt.p, pt.col[0], pt.col[1], pt.col[2],
-        pt.lum, BACK, false);
 
-    /* outline: where the flank meets water, a soft broken edge */
+    /* rocks + anemone foot: static world points through V only */
     {
-      const solid = (c, r) => c >= 0 && c < cols && r >= 0 && r < rows &&
-        this.owner[r * cols + c] === FISH;
-      const finAt = (c, r) => c >= 0 && c < cols && r >= 0 && r < rows &&
-        this.owner[r * cols + c] === FIN;
-      const dice = mulberry(Math.floor(t * 3) + 1);
-      if (!this._edge || this._edge.length !== cols * rows)
-        this._edge = new Int16Array(cols * rows);
-      const edge = this._edge.fill(-1);
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          if (!solid(c, r)) continue;
-          const up = !solid(c, r - 1), down = !solid(c, r + 1);
-          const left = !solid(c - 1, r), right = !solid(c + 1, r);
-          const i = r * cols + c;
-          if (up && this.owner[i] !== FIN) edge[i] = glyphId("-");
-          if (down) edge[i] = glyphId("_");
-          if (left) edge[i] = glyphId("(");
-          if (left && up) edge[i] = glyphId("/");
-          if (left && down) edge[i] = glyphId("\\");
-          if (right && up) edge[i] = glyphId("\\");
-          if (right && down) edge[i] = glyphId("/");
-        }
+      const flat = ROCK_FLAT.flat;
+      const tvX = PIVOT[0] - (v00 * PIVOT[0] + v02 * PIVOT[2]);
+      const tvY = PIVOT[1] -
+        (v10 * PIVOT[0] + v11 * PIVOT[1] + v12 * PIVOT[2]);
+      const tvZ = PIVOT[2] -
+        (v20 * PIVOT[0] + v21 * PIVOT[1] + v22 * PIVOT[2]);
+      for (let pi = 0; pi < ROCK_FLAT.n; pi += stride) {
+        const o = pi * 7;
+        const px = flat[o], py = flat[o + 1], pz = flat[o + 2];
+        const vz = v20 * px + v21 * py + v22 * pz + tvZ;
+        const shrink = scaleD / (CAM_D + vz);
+        const sx = halfW + shrink *
+          (v00 * px + v02 * pz + tvX - centre[0]);
+        const sy = midY - shrink *
+          (v10 * px + v11 * py + v12 * pz + tvY - centre[1]);
+        const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
+        if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+        const i = r * cols + c;
+        if (vz >= zbuf[i]) continue;
+        const lumIdx = Math.floor(flat[o + 6] * ROCK_G.length);
+        chars[i] = ROCK_G[lumIdx < 0 ? 0 :
+          lumIdx > ROCK_G.length - 1 ? ROCK_G.length - 1 : lumIdx];
+        const i3 = i * 3;
+        ink[i3] = flat[o + 3]; ink[i3 + 1] = flat[o + 4];
+        ink[i3 + 2] = flat[o + 5];
+        owner[i] = BACK;
+        zbuf[i] = vz;
+        dmap[i] = vz;
       }
+    }
+
+    /* outline: where the flank meets water, a soft broken edge.
+       One pass: applying the edge glyph cannot change the owner
+       tests, so the old two-pass edge buffer is gone. The break
+       roll is an integer hash of (cell, 3 Hz tick), not a fresh
+       seeded RNG walked over every cell. */
+    {
+      const seed = Math.floor(t * 3) + 1;
+      const seedMix = Math.imul(seed, 40503);
       for (let r = 0; r < rows; r++) {
+        const rowBase = r * cols;
         for (let c = 0; c < cols; c++) {
-          const i = r * cols + c;
-          const roll = dice();
-          if (edge[i] < 0) continue;
-          if (finAt(c, r - 1) || finAt(c, r + 1) ||
-              finAt(c - 1, r) || finAt(c + 1, r)) continue;
-          if (roll <= 0.12) continue;
-          this.chars[i] = edge[i];
-          for (let k = 0; k < 3; k++)
-            this.ink[i * 3 + k] = this.ink[i * 3 + k] * 0.78 + 0.1;
+          const i = rowBase + c;
+          if (owner[i] !== FISH) continue;
+          const up = r === 0 || owner[i - cols] !== FISH;
+          const down = r === rows - 1 || owner[i + cols] !== FISH;
+          const left = c === 0 || owner[i - 1] !== FISH;
+          const right = c === cols - 1 || owner[i + 1] !== FISH;
+          let edge = -1;
+          if (up) edge = G_DASH;
+          if (down) edge = G_UNDER;
+          if (left) edge = G_LPAREN;
+          if (left && up) edge = G_SLASH;
+          if (left && down) edge = G_BACKSLASH;
+          if (right && up) edge = G_BACKSLASH;
+          if (right && down) edge = G_SLASH;
+          if (edge < 0) continue;
+          const roll = (Math.imul(i, 2654435761) ^ seedMix) >>> 0;
+          if (roll <= 0.12 * 4294967296) continue;
+          if ((r > 0 && owner[i - cols] === FIN) ||
+              (r < rows - 1 && owner[i + cols] === FIN) ||
+              (c > 0 && owner[i - 1] === FIN) ||
+              (c < cols - 1 && owner[i + 1] === FIN)) continue;
+          chars[i] = edge;
+          const i3 = i * 3;
+          ink[i3] = ink[i3] * 0.78 + 0.1;
+          ink[i3 + 1] = ink[i3 + 1] * 0.78 + 0.1;
+          ink[i3 + 2] = ink[i3 + 2] * 0.78 + 0.1;
         }
       }
     }
 
-    /* anemone arms: soft tubes, bright broken rim, pale tips */
+    /* anemone arms: soft tubes, bright broken rim, pale tips.
+       Per-sample constants (tipness, thickness, tone bases) are
+       tabled per sample count; arm order is an insertion sort on a
+       reused array (nearly sorted frame to frame). */
     {
       const anem = sim.anemone;
-      const SAMPLES = 18;
-      const order = [...Array(ARMS).keys()].sort((a2, b2) => {
-        const za = anem.x[(a2 * NODES + 7) * 3 + 2];
-        const zb = anem.x[(b2 * NODES + 7) * 3 + 2];
-        return zb - za;
-      });
-      for (const i of order) {
-        const depth = clamp(1.1 - 0.7 * anem.back[i], 0.30, 1.0);
+      const SAMPLES = q.anem;
+      if (!this._anemTables) this._anemTables = new Map();
+      let tab = this._anemTables.get(SAMPLES);
+      if (!tab) {
+        tab = { u: new Float32Array(SAMPLES),
+          tip: new Float32Array(SAMPLES),
+          thick: new Float32Array(SAMPLES),
+          baseR: new Float32Array(SAMPLES),
+          baseG: new Float32Array(SAMPLES),
+          baseB: new Float32Array(SAMPLES),
+          tip2: new Float32Array(SAMPLES),
+          shineTip: new Float32Array(SAMPLES) };
         for (let sIdx = 0; sIdx < SAMPLES; sIdx++) {
           const u = sIdx / (SAMPLES - 1);
-          const fine = u * (NODES - 1);
-          const j0 = Math.min(Math.floor(fine), NODES - 2);
-          const fr = fine - j0;
-          const o0 = (i * NODES + j0) * 3, o1 = o0 + 3;
-          const px = anem.x[o0] * (1 - fr) + anem.x[o1] * fr;
-          const py = anem.x[o0 + 1] * (1 - fr) + anem.x[o1 + 1] * fr;
-          const pz = anem.x[o0 + 2] * (1 - fr) + anem.x[o1 + 2] * fr;
-          const glow = anem.glow[i * NODES + j0] * (1 - fr) +
-            anem.glow[i * NODES + j0 + 1] * fr;
+          const tipness = ease((u - 0.30) / 0.62);
           const cap = Math.sqrt(clamp(1 - ((u - 0.90) / 0.10) ** 2, 0, 1));
-          const thick = u > 0.90 ? (ARM_R + 0.006) * cap + 0.004
+          tab.u[sIdx] = u;
+          tab.tip[sIdx] = tipness;
+          tab.thick[sIdx] = u > 0.90 ? (ARM_R + 0.006) * cap + 0.004
             : ARM_R + 0.008 - 0.014 * u +
               0.012 * Math.exp(-(((u - 0.86) / 0.08) ** 2));
-          const pr = projectScalar(px, py, pz);
-          const sx = pr[0], sy = pr[1], shrink = pr[2], vz = pr[3];
-          const rad = Math.max(thick * shrink, 1);
+          tab.baseR[sIdx] = STEM[0] * (1 - tipness) + TIP[0] * tipness;
+          tab.baseG[sIdx] = STEM[1] * (1 - tipness) + TIP[1] * tipness;
+          tab.baseB[sIdx] = STEM[2] * (1 - tipness) + TIP[2] * tipness;
+          tab.tip2[sIdx] = tipness * tipness;
+          tab.shineTip[sIdx] = 0.25 + 0.75 * tipness;
+        }
+        this._anemTables.set(SAMPLES, tab);
+      }
+      if (!this._armOrder) {
+        this._armOrder = new Int32Array(ARMS);
+        this._armZ = new Float32Array(ARMS);
+        for (let i = 0; i < ARMS; i++) this._armOrder[i] = i;
+      }
+      const order = this._armOrder, armZ = this._armZ;
+      for (let i = 0; i < ARMS; i++)
+        armZ[i] = anem.x[(i * NODES + 7) * 3 + 2];
+      for (let i = 1; i < ARMS; i++) {
+        const idx = order[i], z = armZ[idx];
+        let j = i - 1;
+        while (j >= 0 && armZ[order[j]] < z) {
+          order[j + 1] = order[j]; j--;
+        }
+        order[j + 1] = idx;
+      }
+      const ax = anem.x, aglow = anem.glow;
+      for (let oi = 0; oi < ARMS; oi++) {
+        const i = order[oi];
+        const depth = clamp(1.1 - 0.7 * anem.back[i], 0.30, 1.0);
+        const shineDepth = 0.55 + 0.45 * depth;
+        for (let sIdx = 0; sIdx < SAMPLES; sIdx++) {
+          const u = tab.u[sIdx];
+          const fine = u * (NODES - 1);
+          const j0 = Math.min(Math.floor(fine), NODES - 2);
+          const fr = fine - j0, fr1 = 1 - fr;
+          const o0 = (i * NODES + j0) * 3, o1 = o0 + 3;
+          const px = ax[o0] * fr1 + ax[o1] * fr;
+          const py = ax[o0 + 1] * fr1 + ax[o1 + 1] * fr;
+          const pz = ax[o0 + 2] * fr1 + ax[o1 + 2] * fr;
+          const glow = aglow[i * NODES + j0] * fr1 +
+            aglow[i * NODES + j0 + 1] * fr;
+          const qx = px - PIVOT[0], qy = py - PIVOT[1],
+                qz = pz - PIVOT[2];
+          const vz = v20 * qx + v21 * qy + v22 * qz + PIVOT[2];
+          const shrink = scaleD / (CAM_D + vz);
+          const sx = halfW + shrink *
+            (v00 * qx + v02 * qz + PIVOT[0] - centre[0]);
+          const sy = midY - shrink *
+            (v10 * qx + v11 * qy + v12 * qz + PIVOT[1] - centre[1]);
+          const rad = Math.max(tab.thick[sIdx] * shrink, 1);
           const c0 = Math.max(0, Math.floor((sx - rad) / CW));
           const c1 = Math.min(cols - 1, Math.floor((sx + rad) / CW));
           const r0 = Math.max(0, Math.floor((sy - rad) / CH));
           const r1 = Math.min(rows - 1, Math.floor((sy + rad) / CH));
-          const tipness = ease((u - 0.30) / 0.62);
-          const toneR = (STEM[0] * (1 - tipness) + TIP[0] * tipness) * depth;
-          const toneG = (STEM[1] * (1 - tipness) + TIP[1] * tipness) * depth;
-          const toneB = (STEM[2] * (1 - tipness) + TIP[2] * tipness) * depth;
-          const shine = glow * (0.55 + 0.45 * depth) * (0.25 + 0.75 * tipness);
+          const tipness = tab.tip[sIdx], tip2 = tab.tip2[sIdx];
+          const toneR = tab.baseR[sIdx] * depth;
+          const toneG = tab.baseG[sIdx] * depth;
+          const toneB = tab.baseB[sIdx] * depth;
+          const shine = glow * shineDepth * tab.shineTip[sIdx];
+          const broken = ANEM_BROKEN[i * 18 + sIdx];
+          const valueBase = 0.14 + 0.42 * tip2 + 0.25 * shine;
+          const invRad = 1 / rad, invRad2 = invRad * invRad;
           for (let r = r0; r <= r1; r++) {
+            const oy = (r + 0.5) * CH - sy;
+            const rowBase = r * cols;
             for (let c = c0; c <= c1; c++) {
-              const ox = (c + 0.5) * CW - sx, oy = (r + 0.5) * CH - sy;
-              const d2 = (ox * ox + oy * oy) / (rad * rad);
+              const ox = (c + 0.5) * CW - sx;
+              const d2 = (ox * ox + oy * oy) * invRad2;
               if (d2 >= 1.0) continue;
-              const d = Math.sqrt(d2);
-              const idx = r * cols + c;
-              if (vz >= this.zbuf[idx]) continue;
-              const lit = clamp(0.5 - 0.5 * (ox * 0.8 + oy * 0.6) /
-                Math.max(rad, 1), 0, 1);
-              const rim = d > 0.70;
-              const broken = Math.sin(sIdx * 1.17 + i * 2.1) > -0.86;
-              const value = 0.14 + 0.24 * lit + 0.42 * tipness ** 2 +
-                0.25 * shine;
-              const g = rim ? lineGlyph(-oy, ox)
-                : FILL_G[clamp(Math.floor(value * 1.25 * FILL_G.length),
-                               0, FILL_G.length - 1)];
-              const k = rim
-                ? (0.50 + 0.38 * lit + 0.22 * tipness) * (broken ? 1.0 : 0.45)
-                : 0.16 + 0.26 * lit + 0.5 * tipness ** 2;
-              const shineK = shine * (rim ? 0.62 : 0.34);
-              this.chars[idx] = g;
-              this.ink[idx * 3] = clamp(toneR * k + GLOW_INK[0] * shineK, 0, 1);
-              this.ink[idx * 3 + 1] = clamp(toneG * k + GLOW_INK[1] * shineK, 0, 1);
-              this.ink[idx * 3 + 2] = clamp(toneB * k + GLOW_INK[2] * shineK, 0, 1);
-              this.zbuf[idx] = vz;
-              this.dmap[idx] = vz;
+              const idx = rowBase + c;
+              if (vz >= zbuf[idx]) continue;
+              let lit = 0.5 - 0.5 * (ox * 0.8 + oy * 0.6) * invRad;
+              lit = lit < 0 ? 0 : lit > 1 ? 1 : lit;
+              const rim = d2 > 0.49;
+              let g, k;
+              if (rim) {
+                g = lineGlyph(-oy, ox);
+                k = (0.50 + 0.38 * lit + 0.22 * tipness) *
+                  (broken ? 1.0 : 0.45);
+              } else {
+                const value = valueBase + 0.24 * lit;
+                const fillIdx = Math.floor(value * 1.25 * FILL_G.length);
+                g = FILL_G[fillIdx < 0 ? 0 :
+                  fillIdx > FILL_G.length - 1 ? FILL_G.length - 1 : fillIdx];
+                k = 0.16 + 0.26 * lit + 0.5 * tip2;
+              }
+              const shineK2 = shine * (rim ? 0.62 : 0.34);
+              chars[idx] = g;
+              const i3 = idx * 3;
+              let cr = toneR * k + GLOW_INK[0] * shineK2;
+              let cg = toneG * k + GLOW_INK[1] * shineK2;
+              let cb = toneB * k + GLOW_INK[2] * shineK2;
+              ink[i3] = cr > 1 ? 1 : cr;
+              ink[i3 + 1] = cg > 1 ? 1 : cg;
+              ink[i3 + 2] = cb > 1 ? 1 : cb;
+              zbuf[idx] = vz;
+              dmap[idx] = vz;
             }
           }
         }
       }
     }
 
-    /* plankton motes + wake sparks, only in open water */
+    /* plankton motes + wake sparks, only in open water. Motes are
+       bucket-sorted by glow (dimmest first claims the cell, as
+       before) into a reused array — no map+sort allocation. */
     {
       const anem = sim.anemone;
       const eaten = sim.school.plankton_eaten;
-      const drawMote = (p, glow) => {
-        const vp = view(p);
-        const [sx, sy] = project(vp);
-        const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
+      const drawMote = (px, py, pz, glow) => {
+        const pr = projectScalar(px, py, pz);
+        const c = Math.floor(pr[0] / CW), r = Math.floor(pr[1] / CH);
         if (c < 0 || c >= cols || r < 0 || r >= rows) return;
         const i = r * cols + c;
-        if (this.zbuf[i] < 99) return;
-        const g = glyphId(glow > 0.55 ? "*" : glow > 0.18 ? "+" : ".");
-        const col = MOTE_INK.map((v) => clamp(
-          v * (0.16 + 0.84 * glow) + 0.5 * clamp(glow - 0.5, 0, 1), 0, 1));
-        this.setCell(c, r, g, col, vp[2]);
+        if (zbuf[i] < 99) return;
+        const boost = 0.5 * clamp(glow - 0.5, 0, 1);
+        const k = 0.16 + 0.84 * glow;
+        chars[i] = glow > 0.55 ? G_STAR : glow > 0.18 ? G_PLUS : G_DOT;
+        const i3 = i * 3;
+        let cr = MOTE_INK[0] * k + boost;
+        let cg = MOTE_INK[1] * k + boost;
+        let cb = MOTE_INK[2] * k + boost;
+        ink[i3] = cr > 1 ? 1 : cr;
+        ink[i3 + 1] = cg > 1 ? 1 : cg;
+        ink[i3 + 2] = cb > 1 ? 1 : cb;
+        dmap[i] = pr[3];
         if (glow > 0.6) {
-          for (const dc of [-1, 1]) {
+          const dk = 0.5 * glow;
+          for (let dc = -1; dc <= 1; dc += 2) {
             const cc = c + dc;
             if (cc < 0 || cc >= cols) continue;
-            if (this.chars[r * cols + cc] !== 0) continue;
-            this.setCell(cc, r, glyphId("-"),
-              MOTE_INK.map((v) => v * 0.5 * glow), vp[2]);
+            const ii = r * cols + cc;
+            if (chars[ii] !== 0) continue;
+            chars[ii] = G_DASH;
+            const ii3 = ii * 3;
+            ink[ii3] = MOTE_INK[0] * dk;
+            ink[ii3 + 1] = MOTE_INK[1] * dk;
+            ink[ii3 + 2] = MOTE_INK[2] * dk;
+            dmap[ii] = pr[3];
           }
         }
       };
-      const moteOrder = MOTES.map((m, idx) => [anem.lit[idx], idx])
-        .sort((a2, b2) => a2[0] - b2[0]);
-      for (const [, idx] of moteOrder) {
+      if (!this._moteOrder) {
+        this._moteOrder = new Int32Array(MOTES.length);
+        this._moteCounts = new Int32Array(16);
+      }
+      const counts = this._moteCounts; counts.fill(0);
+      const litArr = anem.lit;
+      for (let idx = 0; idx < MOTES.length; idx++) {
+        const b = litArr[idx] * 16 | 0;
+        counts[b > 15 ? 15 : b]++;
+      }
+      let sum = 0;
+      for (let b = 0; b < 16; b++) {
+        const n = counts[b]; counts[b] = sum; sum += n;
+      }
+      const moteOrder = this._moteOrder;
+      for (let idx = 0; idx < MOTES.length; idx++) {
+        const b = litArr[idx] * 16 | 0;
+        moteOrder[counts[b > 15 ? 15 : b]++] = idx;
+      }
+      const off = anem.off, w2t = W2 * t;
+      for (let oi = 0; oi < MOTES.length; oi++) {
+        const idx = moteOrder[oi];
+        if (idx % q.moteStride !== 0) continue;
         if (eaten.has(idx)) continue;
         const m = MOTES[idx], oo = idx * 3;
-        const p = [0, 1, 2].map((k) => m[k] + anem.off[oo + k] +
-          0.03 * Math.sin(W2 * t + m[2 - k] * 9.0));
-        drawMote(p, anem.lit[idx]);
+        drawMote(
+          m[0] + off[oo] + 0.03 * Math.sin(w2t + m[2] * 9.0),
+          m[1] + off[oo + 1] + 0.03 * Math.sin(w2t + m[1] * 9.0),
+          m[2] + off[oo + 2] + 0.03 * Math.sin(w2t + m[0] * 9.0),
+          litArr[idx]);
       }
       for (let k = 0; k < WAKE; k++) {
         const age = (anem.now - anem.born[k]) / WAKE_LIFE;
         if (age < 0 || age >= 1) continue;
         const glow = (1 - age) ** 1.4 *
           (0.75 + 0.25 * Math.sin(40 * age + k));
-        drawMote([anem.wake[k * 3], anem.wake[k * 3 + 1],
-                  anem.wake[k * 3 + 2]], glow);
+        drawMote(anem.wake[k * 3], anem.wake[k * 3 + 1],
+                 anem.wake[k * 3 + 2], glow);
       }
     }
 
-    /* light shafts */
-    {
+    /* light shafts: beam geometry once per frame (was three sin()
+       per beam per row), exp() from the table, one apply pass */
+    if (q.shaft) {
       if (!this._lit || this._lit.length !== cols * rows)
         this._lit = new Float32Array(cols * rows);
       const lit = this._lit;
       lit.fill(0);
+      const beamFoot = [0, 0, 0, 0, 0, 0], beamWide = [0, 0, 0, 0, 0, 0],
+            beamAmp = [0, 0, 0, 0, 0, 0];
+      for (let k = 0; k < BEAMS.length; k++) {
+        beamFoot[k] = halfW + 0.85 * scale *
+          (BEAMS[k] + 0.22 * Math.sin(W1 * t + 1.7 * k) -
+           (camX + lead + 1.6 * swing));
+        beamWide[k] = 60 + 22 * Math.sin(W2 * t + 2.3 * k);
+        beamAmp[k] = 0.65 + 0.35 * Math.sin(W3 * t + 1.1 * k);
+      }
+      const rowsCH = rows * CH;
       for (let r = 0; r < rows; r++) {
         const cy = (r + 0.5) * CH;
-        const depthK = clamp(1.15 - 0.55 * cy / (rows * CH), 0.3, 1);
+        const depthK = clamp(1.15 - 0.55 * cy / rowsCH, 0.3, 1);
+        const rowBase = r * cols;
         for (let k = 0; k < BEAMS.length; k++) {
-          const foot = W / 2 + 0.85 * scale *
-            (BEAMS[k] + 0.22 * Math.sin(W1 * t + 1.7 * k) -
-             (camX + lead + 1.6 * swing));
-          const lean = foot - 0.30 * (cy - midY);
-          const wide = 60 + 22 * Math.sin(W2 * t + 2.3 * k);
-          const amp = (0.65 + 0.35 * Math.sin(W3 * t + 1.1 * k)) * depthK;
+          const lean = beamFoot[k] - 0.30 * (cy - midY);
+          const wide = beamWide[k];
+          const amp = beamAmp[k] * depthK;
           const c0 = Math.max(0, Math.floor((lean - wide * 2.2) / CW));
           const c1 = Math.min(cols - 1, Math.floor((lean + wide * 2.2) / CW));
+          const idxScale = 511 / (2.2 * wide);
           for (let c = c0; c <= c1; c++) {
-            const cx = (c + 0.5) * CW;
-            lit[r * cols + c] += amp * Math.exp(-(((cx - lean) / wide) ** 2));
+            const dx = (c + 0.5) * CW - lean;
+            const ti = Math.abs(dx) * idxScale | 0;
+            lit[rowBase + c] += amp * EXP_NEG_SQ[ti > 511 ? 511 : ti];
           }
         }
       }
       for (let i = 0; i < cols * rows; i++) {
-        if (this.chars[i] === 0) {
-          const r = Math.floor(i / cols), c = i % cols;
-          if (lit[i] > 0.30 && (r * 2 + c) % 5 === 0) {
-            this.chars[i] = glyphId("/");
-            const col = rgb(46, 84, 108).map((v) => v * lit[i]);
-            this.ink[i * 3] = col[0]; this.ink[i * 3 + 1] = col[1];
-            this.ink[i * 3 + 2] = col[2];
-            this.dmap[i] = 4.0;
+        const li = lit[i];
+        if (chars[i] === 0) {
+          if (li > 0.30) {
+            const r = Math.floor(i / cols), c = i - r * cols;
+            if ((r * 2 + c) % 5 === 0) {
+              chars[i] = G_SLASH;
+              const i3 = i * 3;
+              ink[i3] = 46 / 255 * li;
+              ink[i3 + 1] = 84 / 255 * li;
+              ink[i3 + 2] = 108 / 255 * li;
+              dmap[i] = 4.0;
+            }
           }
           continue;
         }
-        const k = 1 + 0.42 * lit[i];
-        for (let kk = 0; kk < 3; kk++)
-          this.ink[i * 3 + kk] = clamp(this.ink[i * 3 + kk] * k, 0, 1);
+        if (li === 0) continue;
+        const k = 1 + 0.42 * li, i3 = i * 3;
+        let cr = ink[i3] * k, cg = ink[i3 + 1] * k, cb = ink[i3 + 2] * k;
+        ink[i3] = cr > 1 ? 1 : cr;
+        ink[i3 + 1] = cg > 1 ? 1 : cg;
+        ink[i3 + 2] = cb > 1 ? 1 : cb;
       }
     }
 
     /* the morsel + crumbs */
     {
-      const putPrey = (p, glyph, tone) => {
-        const vp = view(p);
-        const [sx, sy] = project(vp);
-        const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
+      const putPrey = (px, py, pz, glyph, tone) => {
+        const pr = projectScalar(px, py, pz);
+        const c = Math.floor(pr[0] / CW), r = Math.floor(pr[1] / CH);
         if (c >= 0 && c < cols && r >= 0 && r < rows &&
-            this.zbuf[r * cols + c] > vp[2] - 0.05) {
-          this.setCell(c, r, glyphId(glyph),
-            PREY_INK.map((v) => clamp(v * tone, 0, 1)), vp[2]);
+            zbuf[r * cols + c] > pr[3] - 0.05) {
+          const i = r * cols + c, i3 = i * 3;
+          chars[i] = glyph;
+          let cr = PREY_INK[0] * tone, cg = PREY_INK[1] * tone,
+              cb = PREY_INK[2] * tone;
+          ink[i3] = cr > 1 ? 1 : cr;
+          ink[i3 + 1] = cg > 1 ? 1 : cg;
+          ink[i3 + 2] = cb > 1 ? 1 : cb;
+          dmap[i] = pr[3];
         }
-        return [c, r, vp[2]];
+        return [c, r, pr[3]];
       };
       if (sim.morsel) {
         const m = sim.morsel;
         const tone = clamp(m.age / 0.8, 0, 1) * (0.85 + 0.15 * Math.sin(9.0 * t));
-        const [c, r, vz] = putPrey(m.pos, "@", 1.3 * tone);
+        const [c, r, vz] = putPrey(m.pos[0], m.pos[1], m.pos[2],
+          glyphId("@"), 1.3 * tone);
         const flick = Math.floor(t * 5) % 2;
         const glint = f.mode === "hunt" ? 1.0 : 0.0;
         const bodyCells = [[-1, 0, "8", 1.0], [1, 0, "8", 1.0],
@@ -2126,124 +2581,156 @@ class ReefView {
         const rays = [[-1, -1, "\\", 1.0], [1, -1, "/", 1.0],
           [-1, 1, "/", 1.0], [1, 1, "\\", 1.0], [0, -2, "|", 0.9],
           [0, 2, "|", 0.9], [-3, 0, "-", 0.9], [3, 0, "-", 0.9]];
-        const cells = glint > 0 ? bodyCells.concat(rays) : bodyCells;
-        for (const [dc, dr, glyph, dim] of cells) {
-          const isBody = bodyCells.some((b2) => b2[0] === dc && b2[1] === dr);
-          const shine = isBody ? dim * tone * (1 + glint) : dim * glint;
-          const cc = c + dc, rr = r + dr;
-          if (cc < 0 || cc >= cols || rr < 0 || rr >= rows) continue;
-          if (this.zbuf[rr * cols + cc] <= vz - 0.05) continue;
-          this.setCell(cc, rr, glyphId(glyph),
-            PREY_INK.map((v) => clamp(v * shine + 0.5 * glint, 0, 1)), vz);
-        }
+        const paintCells = (cells, isBody) => {
+          for (const [dc, dr, glyph, dim] of cells) {
+            const shine = isBody ? dim * tone * (1 + glint)
+                                 : dim * glint;
+            const cc = c + dc, rr = r + dr;
+            if (cc < 0 || cc >= cols || rr < 0 || rr >= rows) continue;
+            const i = rr * cols + cc;
+            if (zbuf[i] <= vz - 0.05) continue;
+            chars[i] = glyphId(glyph);
+            const i3 = i * 3, add = 0.5 * glint;
+            let cr = PREY_INK[0] * shine + add;
+            let cg = PREY_INK[1] * shine + add;
+            let cb = PREY_INK[2] * shine + add;
+            ink[i3] = cr > 1 ? 1 : cr;
+            ink[i3 + 1] = cg > 1 ? 1 : cg;
+            ink[i3 + 2] = cb > 1 ? 1 : cb;
+            dmap[i] = vz;
+          }
+        };
+        paintCells(bodyCells, true);
+        if (glint > 0) paintCells(rays, false);
       }
       if (sim.morsel_eaten) {
         const since = t - sim.morsel_eaten.t;
         if (since >= 0 && since < 0.7) {
+          const ep = sim.morsel_eaten.pos;
+          const reachCrumb = 0.16 * since ** 0.6;
           for (let k = 0; k < 6; k++) {
-            const way = [Math.cos(2.4 * k), Math.sin(2.4 * k) - 0.3,
-                         0.4 * Math.sin(1.3 * k)];
-            putPrey(sim.morsel_eaten.pos.map((p, kk) =>
-              p + way[kk] * 0.16 * since ** 0.6), ".",
-              0.9 * (1 - since / 0.7));
+            putPrey(ep[0] + Math.cos(2.4 * k) * reachCrumb,
+              ep[1] + (Math.sin(2.4 * k) - 0.3) * reachCrumb,
+              ep[2] + 0.4 * Math.sin(1.3 * k) * reachCrumb,
+              G_DOT, 0.9 * (1 - since / 0.7));
           }
         }
       }
     }
 
-    /* the minnow school, drawn into the same grid */
+    /* the minnow school, drawn into the same grid. The body line is
+       interpolated in screen space between the projected tail and
+       nose (was a full 3D projection per segment point). */
     {
       if (!this._mzbuf || this._mzbuf.length !== cols * rows)
         this._mzbuf = new Float32Array(cols * rows);
-      const zbuf = this._mzbuf.fill(99);
-      const fishSorted = [...sim.school.fish].sort((a2, b2) => b2.p[2] - a2.p[2]);
+      const mzbuf = this._mzbuf.fill(99);
+      if (!this._fishSorted) this._fishSorted = [];
+      const fishSorted = this._fishSorted;
+      fishSorted.length = 0;
+      for (const mf of sim.school.fish) fishSorted.push(mf);
+      fishSorted.sort((a2, b2) => b2.p[2] - a2.p[2]);
       for (const mf of fishSorted) {
         const dirX = Math.cos(mf.a) * 0.14, dirY = Math.sin(mf.th) * 0.14;
         const dirZ = Math.sin(mf.a) * 0.14;
-        const noseX = mf.p[0] + dirX, noseY = mf.p[1] + dirY;
-        const noseZ = mf.p[2] + dirZ;
-        const tailX = mf.p[0] - dirX, tailY = mf.p[1] - dirY;
-        const tailZ = mf.p[2] - dirZ;
-        let pr = projectScalar(tailX, tailY, tailZ);
+        let pr = projectScalar(mf.p[0] - dirX, mf.p[1] - dirY,
+                               mf.p[2] - dirZ);
         const tx = pr[0], ty = pr[1];
-        pr = projectScalar(noseX, noseY, noseZ);
+        pr = projectScalar(mf.p[0] + dirX, mf.p[1] + dirY,
+                           mf.p[2] + dirZ);
         const nx = pr[0], ny = pr[1];
         const n = Math.max(7, Math.floor(Math.hypot(nx - tx, ny - ty) / 9));
         const facingRight = nx - tx >= 0;
         const z = projectScalar(mf.p[0], mf.p[1], mf.p[2])[3];
+        /* depth tone: far minnows darker and softer (per fish, not
+           per segment) */
+        const soft = clamp((z - DEPTH_NEAR) / (DEPTH_FAR - DEPTH_NEAR), 0, 1);
+        const toneK = 1 - DEPTH_DARK * soft;
+        const wR = MINNOW_WHITE[0] * toneK, wG = MINNOW_WHITE[1] * toneK,
+              wB = MINNOW_WHITE[2] * toneK;
+        const bR = MINNOW_BLACK[0] * toneK, bG = MINNOW_BLACK[1] * toneK,
+              bB = MINNOW_BLACK[2] * toneK;
+        const soften = soft > 0.5;
+        const gTail = soften ? SOFT_G[facingRight ? G_LT : G_GT]
+                             : (facingRight ? G_LT : G_GT);
+        const gNose = soften ? SOFT_G[facingRight ? G_GT : G_LT]
+                             : (facingRight ? G_GT : G_LT);
+        const gEye = soften ? SOFT_G[G_O] : G_O;
+        const gEq = soften ? SOFT_G[G_EQ] : G_EQ;
         for (let i = 0; i <= n; i++) {
           const fr = i / n;
-          pr = projectScalar(tailX + (noseX - tailX) * fr,
-            tailY + (noseY - tailY) * fr, tailZ + (noseZ - tailZ) * fr);
-          const sx = pr[0], sy = pr[1];
-          const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
-          let glyph, col;
-          if (fr < 0.08) {
-            glyph = facingRight ? "<" : ">"; col = MINNOW_BLACK;
-          } else if (fr > 0.92) {
-            glyph = facingRight ? ">" : "<"; col = MINNOW_WHITE;
-          } else if (fr > 0.75 && fr < 0.88) {
-            glyph = "o"; col = MINNOW_BLACK;
-          } else {
-            glyph = "="; col = i % 2 === 0 ? MINNOW_WHITE : MINNOW_BLACK;
-          }
-          /* depth tone: far minnows darker and softer */
-          const soft = clamp((z - DEPTH_NEAR) / (DEPTH_FAR - DEPTH_NEAR), 0, 1);
-          const toneK = 1 - DEPTH_DARK * soft;
-          const tonedR = clamp(col[0] * toneK, 0, 1);
-          const tonedG = clamp(col[1] * toneK, 0, 1);
-          const tonedB = clamp(col[2] * toneK, 0, 1);
-          const g = soft > 0.5 ? SOFT_G[glyphId(glyph)] : glyphId(glyph);
-          for (const rr of [r, r + 1]) {
+          const c = Math.floor((tx + (nx - tx) * fr) / CW);
+          const r = Math.floor((ty + (ny - ty) * fr) / CH);
+          let g, cr, cg, cb;
+          if (fr < 0.08) { g = gTail; cr = bR; cg = bG; cb = bB; }
+          else if (fr > 0.92) { g = gNose; cr = wR; cg = wG; cb = wB; }
+          else if (fr > 0.75 && fr < 0.88) {
+            g = gEye; cr = bR; cg = bG; cb = bB;
+          } else if (i % 2 === 0) { g = gEq; cr = wR; cg = wG; cb = wB; }
+          else { g = gEq; cr = bR; cg = bG; cb = bB; }
+          for (let rr = r; rr <= r + 1; rr++) {
             if (c < 0 || c >= cols || rr < 0 || rr >= rows) continue;
             const idx = rr * cols + c;
-            if (z >= zbuf[idx]) continue;
-            if (!BG_GLYPHS.has(this.chars[idx])) continue;
-            this.chars[idx] = g;
-            this.ink[idx * 3] = tonedR;
-            this.ink[idx * 3 + 1] = tonedG;
-            this.ink[idx * 3 + 2] = tonedB;
-            zbuf[idx] = z;
-            this.dmap[idx] = z;
+            if (z >= mzbuf[idx]) continue;
+            if (!BG_GLYPHS[chars[idx]]) continue;
+            chars[idx] = g;
+            const i3 = idx * 3;
+            ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+            mzbuf[idx] = z;
+            dmap[idx] = z;
           }
         }
       }
     }
 
-    /* depth: far things lose light and their letters soften */
+    /* depth: far things lose light and their letters soften.
+       charsCount rides along in the same pass. */
+    let charsCount = 0, topCount = 0;
+    const topCells = Math.min(4, rows) * cols;
     for (let i = 0; i < cols * rows; i++) {
-      if (!this.chars[i]) continue;
-      const soft = clamp((this.dmap[i] - DEPTH_NEAR) /
-        (DEPTH_FAR - DEPTH_NEAR), 0, 1);
+      if (!chars[i]) continue;
+      charsCount++;
+      if (i < topCells) topCount++;
+      const soft = (dmap[i] - DEPTH_NEAR) / (DEPTH_FAR - DEPTH_NEAR);
       if (soft <= 0) continue;
-      const k = 1.0 - DEPTH_DARK * soft;
-      for (let kk = 0; kk < 3; kk++) this.ink[i * 3 + kk] *= k;
-      if (soft > 0.5) this.chars[i] = SOFT_G[this.chars[i]];
+      const k = 1.0 - DEPTH_DARK * (soft > 1 ? 1 : soft);
+      const i3 = i * 3;
+      ink[i3] *= k; ink[i3 + 1] *= k; ink[i3 + 2] *= k;
+      if (soft > 0.5) chars[i] = SOFT_G[chars[i]];
     }
 
-    /* HUD: memory, vision, choice, reef */
-    const fav = sim.life.favoriteRest();
-    const favTxt = fav ? fav.map((x) => x.toFixed(1)).join(", ") : "none yet";
-    this.textRow(0,
-      `memories ${sim.life.count}  |  age ${fmtAge(sim.life.ageNow(t))}  |  favourite rest ${favTxt}`,
-      rgb(120, 132, 150));
-    const vis = sim.vision();
-    const dist = vis.sees_dist !== null ? `${vis.sees_dist.toFixed(1)}m` : "";
-    this.textRow(1, `sees ${vis.sees} ${dist}  |  cogs ${vis.cogs}`,
-      rgb(110, 180, 190));
-    this.textRow(2,
-      `chose ${f.choice}` + (f.choice_why ? ` - ${f.choice_why}` : ""),
-      rgb(220, 180, 90));
-    const reefState = sim.state();
-    this.textRow(3,
-      `reef: clownfish ${reefState.clownfish_mode} | minnows ${reefState.school.mode} ` +
-      `${reefState.school.spread_rms.toFixed(2)}m | pings ` +
-      `${reefState.school.piece_pings}/${reefState.school.piece_needed}`,
-      REEF_HUD);
-    let charsCount = 0;
-    for (let i = 0; i < this.chars.length; i++)
-      if (this.chars[i] > 0) charsCount++;
-    return { charsCount, state: reefState, zoomEff: zoom };
+    /* HUD: memory, vision, choice, reef. The strings (and the
+       vision/state walks behind them) refresh at 5 Hz; the rows
+       themselves are rewritten from cache every frame. */
+    if (!this._hud || t - this._hud.t > 0.2 || t < this._hud.t) {
+      const fav = sim.life.favoriteRest();
+      const favTxt = fav ? fav.map((x) => x.toFixed(1)).join(", ")
+                         : "none yet";
+      const vis = sim.vision();
+      const dist = vis.sees_dist !== null
+        ? `${vis.sees_dist.toFixed(1)}m` : "";
+      const reefState = sim.state();
+      this._hud = {
+        t,
+        state: reefState,
+        lines: [
+          `memories ${sim.life.count}  |  age ${fmtAge(sim.life.ageNow(t))}  |  favourite rest ${favTxt}`,
+          `sees ${vis.sees} ${dist}  |  cogs ${vis.cogs}`,
+          `chose ${f.choice}` + (f.choice_why ? ` - ${f.choice_why}` : ""),
+          `reef: clownfish ${reefState.clownfish_mode} | minnows ${reefState.school.mode} ` +
+            `${reefState.school.spread_rms.toFixed(2)}m | pings ` +
+            `${reefState.school.piece_pings}/${reefState.school.piece_needed}`,
+        ],
+        cols: [rgb(120, 132, 150), rgb(110, 180, 190),
+               rgb(220, 180, 90), REEF_HUD],
+      };
+    }
+    for (let r = 0; r < 4 && r < rows; r++)
+      this.textRow(r, this._hud.lines[r], this._hud.cols[r]);
+    let topAfter = 0;
+    for (let i = 0; i < topCells; i++) if (chars[i]) topAfter++;
+    charsCount += topAfter - topCount;
+    return { charsCount, state: this._hud.state, zoomEff: zoom };
   }
 }
 
@@ -2419,6 +2906,7 @@ function saveSettings() {
     minnows: ui.minnows,
     theme: document.body.classList.contains("theme-bright")
       ? "bright" : "black",
+    qualityTier: quality.tier,
   });
   store.mark();
   store.save(performance.now() / 1000, true);
@@ -2429,20 +2917,108 @@ const view = new ReefView();
 let prevChars = null, prevInk = null, prevRows = 0, prevCols = 0;
 let fpsMeasured = 0, frameMsMeasured = 0;
 
+/* Adaptive quality: start from the device profile (a phone or a
+   low-core / low-memory / data-saver device starts lower instead
+   of clunking its way down), then walk tiers by measured frame
+   time with hysteresis — down fast when struggling, up slowly
+   when there is clearly headroom. ?quality=0..3 pins a tier;
+   the last auto tier is remembered as the next visit's start. */
+const qualityParam = new URLSearchParams(location.search).get("quality");
+const qualityPinned = qualityParam !== null &&
+  /^[0-3]$/.test(qualityParam);
+function initialTier() {
+  if (qualityPinned) return Number(qualityParam);
+  let tier = 0;
+  const coarse = window.matchMedia &&
+    window.matchMedia("(pointer: coarse)").matches;
+  const smallScreen = Math.min(screen.width || 9999,
+                               screen.height || 9999) <= 820;
+  const phone = coarse && smallScreen;
+  if (phone) tier = Math.max(tier, 1);
+  const cores = navigator.hardwareConcurrency || 8;
+  const mem = navigator.deviceMemory || 8;
+  const saveData = !!(navigator.connection &&
+                      navigator.connection.saveData);
+  if (phone && (cores <= 4 || mem <= 4)) tier = Math.max(tier, 2);
+  if (cores <= 2 || mem <= 2 || saveData) tier = Math.max(tier, 2);
+  if (cores <= 2 && mem <= 2) tier = 3;
+  const saved = settings.qualityTier;
+  if (Number.isInteger(saved) && saved >= 0 && saved <= 3)
+    tier = Math.max(tier, Math.min(saved, tier + 1));
+  return tier;
+}
+const quality = {
+  tier: initialTier(),
+  pinned: qualityPinned,
+  workMs: 0,          /* EMA of sim+grid+paint CPU per frame */
+  lastChangeMs: performance.now(),
+  strugglingSince: 0, headroomSince: 0,
+  get name() { return QUALITY_TIERS[this.tier].name; },
+  get params() { return QUALITY_TIERS[this.tier]; },
+};
+view.q = quality.params;
+function setTier(tier, now) {
+  tier = clamp(tier, 0, QUALITY_TIERS.length - 1);
+  if (tier === quality.tier) return;
+  quality.tier = tier;
+  quality.lastChangeMs = now;
+  quality.strugglingSince = 0; quality.headroomSince = 0;
+  view.q = quality.params;
+  renderDirty = true;
+  if (!quality.pinned) {
+    settings.qualityTier = tier;
+    store.mark();
+    store.save(now / 1000, false);
+  }
+}
+function adaptQuality(now) {
+  if (quality.pinned || ui.paused || document.hidden) return;
+  const cap = quality.params.fpsCap;
+  const capMs = cap ? 1000 / cap : 0;
+  /* struggling: CPU work alone eats the frame, or frames land far
+     slower than the paint cap explains (compositor/software GL) */
+  const struggling = quality.workMs > 18 ||
+    (frameMsMeasured > 40 && frameMsMeasured > capMs * 1.6);
+  /* headroom: work is cheap and frames are landing at display
+     rate (or, when capped, work is cheap enough to try uncapped) */
+  const headroom = cap
+    ? quality.workMs < 8.5
+    : quality.workMs < 8 && frameMsMeasured > 0 &&
+      frameMsMeasured < 20;
+  if (struggling) {
+    if (!quality.strugglingSince) quality.strugglingSince = now;
+  } else quality.strugglingSince = 0;
+  if (headroom) {
+    if (!quality.headroomSince) quality.headroomSince = now;
+  } else quality.headroomSince = 0;
+  if (quality.strugglingSince &&
+      now - quality.strugglingSince > 600 &&
+      now - quality.lastChangeMs > 1200 &&
+      quality.tier < QUALITY_TIERS.length - 1)
+    setTier(quality.tier + 1, now);
+  else if (quality.headroomSince &&
+           now - quality.headroomSince > 4000 &&
+           now - quality.lastChangeMs > 4000 && quality.tier > 0)
+    setTier(quality.tier - 1, now);
+}
+
 function gridSize() {
   const w = Math.max(1, wrapEl.clientWidth);
   const h = Math.max(1, wrapEl.clientHeight);
+  const g = quality.params.grid;
   if (w / h > 1.15) {
     /* floor, not round: the grid fits the wrap at exact 1:1 cells,
-       no fractional resample shimmer across the whole scene */
-    return { cols: clamp(Math.floor(w / CW), 90, 220),
-             rows: clamp(Math.floor(h / CH), 36, 80), wide: true };
+       no fractional resample shimmer across the whole scene. Lower
+       tiers shrink the grid (bigger letters, same framing) — the
+       paint fit scales it back up to fill the wrap. */
+    return { cols: clamp(Math.floor(w / CW * g), 56, 220),
+             rows: clamp(Math.floor(h / CH * g), 28, 80), wide: true };
   }
   /* portrait: derive the grid from the actual width — 90 columns
      squeezed into a 390px phone was 4px mush. ~6.5px cells keep
      the same framing with letters you can actually read. */
-  const cols = clamp(Math.round(w / 6.5), 48, 90);
-  const rows = clamp(Math.floor(h * cols / (w * 1.5)), 48, 106);
+  const cols = clamp(Math.round(w / 6.5 * g), 40, 90);
+  const rows = clamp(Math.floor(h * cols / (w * 1.5)), 40, 106);
   return { cols, rows, wide: false };
 }
 
@@ -2450,7 +3026,8 @@ function paintGL(frame) {
   const rows = view.rows, cols = view.cols;
   const viewW = Math.max(1, wrapEl.clientWidth);
   const viewH = Math.max(1, wrapEl.clientHeight);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(quality.params.dpr,
+                       window.devicePixelRatio || 1);
   const backW = Math.round(viewW * dpr), backH = Math.round(viewH * dpr);
   if (scene.width !== backW || scene.height !== backH) {
     scene.width = backW; scene.height = backH;
@@ -2477,9 +3054,9 @@ function paintGL(frame) {
       const o = n * 7, i3 = i * 3;
       instData[o] = c; instData[o + 1] = r; instData[o + 2] = g;
       instData[o + 3] = 0;
-      instData[o + 4] = clamp(view.ink[i3], 0, 1);
-      instData[o + 5] = clamp(view.ink[i3 + 1], 0, 1);
-      instData[o + 6] = clamp(view.ink[i3 + 2], 0, 1);
+      instData[o + 4] = view.ink[i3];
+      instData[o + 5] = view.ink[i3 + 1];
+      instData[o + 6] = view.ink[i3 + 2];
       n++;
     }
   }
@@ -2503,12 +3080,12 @@ function paintGL(frame) {
     gl.blendFunc(gl.ONE, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   };
-  /* adaptive: on a struggling GPU/software GL, glow goes first —
-     crisp glyphs at speed beat a halo at a crawl */
-  if (gs > 0.2 && frameMsMeasured < 34) {
+  /* glow passes by tier: on a struggling GPU/software GL the halo
+     goes first — crisp glyphs at speed beat a halo at a crawl */
+  if (gs > 0.2 && quality.params.glowGL >= 2)
     pass(2.0, 0.16 * gs, 3.0, true);   /* far halo, mip-soft */
+  if (gs > 0.2 && quality.params.glowGL >= 1)
     pass(1.45, 0.26 * gs, 2.0, true);  /* near glow */
-  }
   pass(1, 1, 0, false);              /* crisp glyphs */
   if (gs < 1) pass(1, (1 - gs) * 0.4, 0, false);
   gl.disable(gl.BLEND);
@@ -2526,7 +3103,8 @@ function paint(frame) {
   }
   const viewW = Math.max(1, wrapEl.clientWidth);
   const viewH = Math.max(1, wrapEl.clientHeight);
-  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  const dpr = Math.min(quality.params.dpr, 1.5,
+                       window.devicePixelRatio || 1);
   const backW = Math.round(viewW * dpr), backH = Math.round(viewH * dpr);
   if (scene.width !== backW || scene.height !== backH) {
     scene.width = backW; scene.height = backH;
@@ -2553,9 +3131,9 @@ function paint(frame) {
       const i = rowBase + c, i3 = i * 3;
       const g = view.chars[i] || 0;
       /* ink quantized to 16 steps: invisible, far fewer repaints */
-      const ir = Math.round(clamp(view.ink[i3], 0, 1) * 15) * 17;
-      const ig = Math.round(clamp(view.ink[i3 + 1], 0, 1) * 15) * 17;
-      const ib = Math.round(clamp(view.ink[i3 + 2], 0, 1) * 15) * 17;
+      const ir = Math.round(view.ink[i3] * 15) * 17;
+      const ig = Math.round(view.ink[i3 + 1] * 15) * 17;
+      const ib = Math.round(view.ink[i3 + 2] * 15) * 17;
       if (!fullRedraw && prevChars[i] === g &&
           prevInk[i3] === ir && prevInk[i3 + 1] === ig &&
           prevInk[i3 + 2] === ib)
@@ -2587,14 +3165,18 @@ function paint(frame) {
   glowCtx.drawImage(glyphLayer, 0, 0, glowW, glowH);
   /* NO ctx.filter blur: two full-screen filtered draws were the
      clunk. Scaling the quarter-size copy back up is the blur. */
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.42 * (0.35 + 0.65 * gs);
-  ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
-  ctx.globalAlpha = 0.22 * gs;
-  const halo = Math.round(10 * gs);
-  ctx.drawImage(glowLayer, drawX - halo, drawY - halo,
-    drawW + halo * 2, drawH + halo * 2);
-  ctx.globalAlpha = 1;
+  if (quality.params.glowCanvas >= 1) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.42 * (0.35 + 0.65 * gs);
+    ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
+    if (quality.params.glowCanvas >= 2) {
+      ctx.globalAlpha = 0.22 * gs;
+      const halo = Math.round(10 * gs);
+      ctx.drawImage(glowLayer, drawX - halo, drawY - halo,
+        drawW + halo * 2, drawH + halo * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(glyphLayer, drawX, drawY, drawW, drawH);
   if (gs < 1) {
@@ -2651,7 +3233,7 @@ function syncUi(frame) {
     `clownfish ${st.clownfish_mode} · minnows ${school.mode} · ` +
     `devoured ${school.devoured} · plankton ${school.plankton_total} · ` +
     `bank ${school.bank.food_spots}/${school.bank.plankton_spots} · ` +
-    `${Math.round(fpsMeasured)} fps` +
+    `${Math.round(fpsMeasured)} fps · ${quality.name}` +
     (ui.paused ? " · paused" : ""));
   cameraBtns.forEach((b) => setActive(b, b.dataset.camera === ui.camera));
   setActive(codeBtn, ui.code);
@@ -2675,6 +3257,8 @@ function renderOnce(forceSync) {
   const t2 = performance.now();
   timings.gridMs = timings.gridMs * 0.9 + (t1 - t0) * 0.1;
   timings.paintMs = timings.paintMs * 0.9 + (t2 - t1) * 0.1;
+  quality.workMs = quality.workMs * 0.9 +
+    (timings.simMs + (t2 - t0)) * 0.1;
   updatePanel();
   /* DOM text/class churn every frame forces style work against a
      live canvas; 5 Hz is plenty for counters and button states */
@@ -2801,14 +3385,17 @@ document.addEventListener("visibilitychange", () => {
    Backlog is dropped, never queued — under load the reef slows
    honestly and the fps counter says so. */
 let lastNow = performance.now(), accumulator = 0, fpsWindow = [];
+let lastPaintMs = 0;
 const loopStartMs = lastNow;
 function loop(now) {
   requestAnimationFrame(loop);
-  /* software WebGL (no GPU) can be slower than canvas2d: if the
-     atlas renderer is crawling after a fair trial, reload once
+  /* software WebGL (no GPU) can be slower than canvas2d: give the
+     quality tiers their chance first (smaller grid, no glow, dpr 1);
+     only if it is STILL crawling at the lowest tier, reload once
      into the canvas renderer instead of clunking forever */
   if (glProg && !ui.paused && !document.hidden &&
-      now - loopStartMs > 5000 && fpsWindow.length >= 30 &&
+      quality.tier >= QUALITY_TIERS.length - 1 &&
+      now - loopStartMs > 8000 && fpsWindow.length >= 30 &&
       fpsMeasured > 0 && fpsMeasured < 12) {
     try {
       if (!sessionStorage.getItem("reef-canvas-fallback")) {
@@ -2822,13 +3409,6 @@ function loop(now) {
   }
   const dtMs = now - lastNow;
   lastNow = now;
-  if (dtMs > 0 && dtMs < 1000) {
-    fpsWindow.push(dtMs);
-    if (fpsWindow.length > 60) fpsWindow.shift();
-    const avg = fpsWindow.reduce((s, v) => s + v, 0) / fpsWindow.length;
-    fpsMeasured = 1000 / avg;
-    frameMsMeasured = avg;
-  }
   if (!ui.paused) {
     accumulator += Math.min(dtMs / 1000, 0.1);
     let steps = 0;
@@ -2847,7 +3427,22 @@ function loop(now) {
     store.data.life.age = sim.life.base + sim.time;
     store.mark();
     store.save(now / 1000, false);
-    renderOnce();
+    /* low tiers cap the paint rate, not the swim: the sim keeps
+       its 1/60 clock, the grid just repaints less often */
+    const cap = quality.params.fpsCap;
+    if (!cap || now - lastPaintMs >= 1000 / cap - 1) {
+      if (lastPaintMs > 0 && now - lastPaintMs < 1000) {
+        fpsWindow.push(now - lastPaintMs);
+        if (fpsWindow.length > 60) fpsWindow.shift();
+        let sum = 0;
+        for (const v of fpsWindow) sum += v;
+        frameMsMeasured = sum / fpsWindow.length;
+        fpsMeasured = 1000 / frameMsMeasured;
+      }
+      lastPaintMs = now;
+      renderOnce();
+    }
+    adaptQuality(now);
   } else if (renderDirty) {
     renderDirty = false;
     renderOnce();
@@ -2858,7 +3453,7 @@ requestAnimationFrame(loop);
 
 /* a handle for checking the reef from the console */
 window.TheReefCode = {
-  sim, view, ui, timings, renderer: rendererName,
+  sim, view, ui, timings, quality, renderer: rendererName,
   get fps() { return fpsMeasured; },
   get frameMs() { return frameMsMeasured; },
   state: () => sim.state(),
