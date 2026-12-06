@@ -16,7 +16,17 @@ memory bank, collective feeding. Nothing else is in the room yet — a
 starfish is coming soon, and the jellyfish toggle in the controls is
 reserved for her coming build.
 
-## Run it (all systems)
+## Download the desktop app
+
+The original Electron desktop build is on the
+[Releases page](https://github.com/GareBear99/ascii-clownfish-live/releases):
+macOS DMG (Intel x64 and Apple Silicon arm64), Windows x64 zip, and
+Linux x64 AppImage. Each download bundles its own Python sidecar and
+reef engine — no Python or Node install needed. The builds are
+unsigned, so macOS/Windows may warn on first launch
+(right-click → Open on macOS).
+
+## Run it from source (all systems)
 
 You need Python 3 with numpy + Pillow, and Node.js for the app shell.
 

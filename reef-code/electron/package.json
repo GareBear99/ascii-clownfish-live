@@ -3,8 +3,16 @@
     "appId": "com.garebearproductionz.thereefcode",
     "extraResources": [
       {
-        "from": "sidecar-dist",
+        "from": "../sidecar",
         "to": "sidecar"
+      },
+      {
+        "from": "../app",
+        "to": "app"
+      },
+      {
+        "from": "../engine",
+        "to": "engine"
       }
     ],
     "files": [
@@ -26,13 +34,14 @@
       "category": "public.app-category.entertainment",
       "target": [
         {
+          "target": "dmg",
           "arch": [
             "x64",
             "arm64"
-          ],
-          "target": "dmg"
+          ]
         }
-      ]
+      ],
+      "identity": null
     },
     "productName": "The Reef Code",
     "win": {
@@ -43,12 +52,18 @@
           ],
           "target": "nsis"
         }
-      ]
+      ],
+      "signAndEditExecutable": false
     },
-    "icon": "../assets/icon.png"
+    "icon": "../assets/icon.png",
+    "dmg": {
+      "title": "The Reef Code"
+    },
+    "artifactName": "The-Reef-Code-${version}-${os}-${arch}.${ext}"
   },
-  "description": "The Reef Code \u2014 the reef family in a complete-glass Lucid/Warp terminal window.",
+  "description": "The Reef Code — the reef family in a complete-glass Lucid/Warp terminal window.",
   "devDependencies": {
+    "dmg-license": "^1.0.11",
     "electron": "^28.2.0",
     "electron-builder": "^24.9.1"
   },
@@ -62,5 +77,6 @@
     "dist:win": "electron-builder --win --x64",
     "start": "electron ."
   },
-  "version": "1.5.0"
+  "version": "0.1.0",
+  "author": "GareBear99"
 }

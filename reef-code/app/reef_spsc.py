@@ -50,7 +50,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 __all__ = ["TripleBuffer", "SPSCRing", "UnitChannels", "UNIT_NAMES"]
 
-UNIT_NAMES: Tuple[str, str] = ("clownfish", "minnows")
+UNIT_NAMES: Tuple[str, str, str] = ("clownfish", "minnows", "starfish")
 
 _MISSING = object()
 
@@ -341,7 +341,7 @@ class SPSCRing:
 class UnitChannels:
     """One snapshot buffer + one tick ring per reef unit.
 
-    Units are ``clownfish`` and ``minnows``.  Each unit's
+    Units are ``clownfish``, ``minnows`` and ``starfish``.  Each unit's
     snapshot channel is a :class:`TripleBuffer` (latest-wins) and its
     tick channel is an :class:`SPSCRing` with the drop-oldest tick
     policy, so no unit can ever accumulate an unbounded backlog.

@@ -3,7 +3,8 @@
    Transparent frameless window with real glass (macOS vibrancy,
    Windows acrylic, CSS backdrop blur on Linux), loading the glass UI
    served by the Python sidecar, which runs the reef unchanged.
-   Packaging: see package.json (electron-builder; mac x64 + arm64, Windows, Linux). The sidecar is bundled per OS
+   Packaging: see package.json (electron-builder; mac x64 for Gary's
+   Intel mini + arm64, Windows, Linux). The sidecar is bundled per OS
    with PyInstaller as an extraResource in the shipping build; in dev
    it runs from ../app with the system python3. */
 const { app, BrowserWindow, ipcMain, screen } = require("electron");
@@ -20,8 +21,9 @@ function sidecarArgs() {
   const args = ["--port", "0", "--camera", "clownfish", "--zoom", "1",
     "--data-dir", process.env.REEF_DATA_DIR ||
       path.join(app.getPath("userData"), "reef")];
-  const reefDir = process.env.REEF_DIR ||
-    path.join(__dirname, "..", "..");
+  const reefDir = process.env.REEF_DIR || (app.isPackaged
+    ? path.join(process.resourcesPath, "engine")
+    : path.join(__dirname, "..", "engine"));
   if (fs.existsSync(path.join(reefDir, "reef.py")))
     args.push("--reef-dir", reefDir);
   return args;
@@ -29,11 +31,13 @@ function sidecarArgs() {
 
 function sidecarCommand() {
   if (app.isPackaged) {
-    const exe = process.platform === "win32"
-      ? "reef_server.exe" : "reef_server";
+    const py = process.platform === "win32"
+      ? path.join(process.resourcesPath, "sidecar", "python", "python.exe")
+      : path.join(process.resourcesPath, "sidecar", "python", "bin", "python3");
     return {
-      cmd: path.join(process.resourcesPath, "sidecar", exe),
-      args: sidecarArgs(),
+      cmd: py,
+      args: [path.join(process.resourcesPath, "app", "reef_server.py"),
+             ...sidecarArgs()],
     };
   }
   return {
@@ -66,13 +70,14 @@ function startSidecar() {
 
 async function createWindow() {
   const url = await startSidecar();
-  /* Always open on the primary display, centred, so the phone-sized
-     window never lands on a secondary display out of sight. */
+  /* Always open on Gary's primary display, centred. Without an
+     explicit position macOS/Electron can place the phone-sized
+     window on a secondary/agent display where Gary cannot see it. */
   const workArea = screen.getPrimaryDisplay().workArea;
   const width = 540;
   const height = 1040;
   win = new BrowserWindow({
-    /* The split: windowed stays phone-sized; native fullscreen
+    /* Gary's split: windowed stays phone-sized; native fullscreen
        (green dot) fills the screen with the desktop layout. */
     x: workArea.x + Math.max(0, Math.round((workArea.width - width) / 2)),
     y: workArea.y + Math.max(0, Math.round((workArea.height - height) / 2)),
@@ -91,7 +96,7 @@ async function createWindow() {
     simpleFullscreen: false,
     transparent: true,
     backgroundColor: "#020304",
-    /* BLACK glass: hud vibrancy is the dark material;
+    /* BLACK glass (Gary): hud vibrancy is the dark material;
        under-window lifted the tint slate-bright. CSS black tint
        at high alpha does the rest; bright theme is in-app. */
     vibrancy: "hud",                 // macOS dark glass
