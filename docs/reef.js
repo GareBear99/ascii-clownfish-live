@@ -1388,6 +1388,9 @@ class ReefSim {
           j.centre[k2] = hi[k2]; j.vel[k2] = -Math.abs(j.vel[k2]);
         }
       }
+    } else if (j.mount === "hidden") {
+      /* hidden: pair not painted, centre frozen; mind still reads
+         the reef (mem 0), food/feeding untouched */
     } else if (j.mount === "screen") {
       const k2 = Math.min(1, dt * 0.8);
       j.centre[0] += (0 - j.centre[0]) * k2;
@@ -2973,7 +2976,7 @@ class ReefView {
        middle layer — deeper/darker colour than the clownfish, and
        a jelly stamp never overwrites a clownfish cell unless it is
        clearly nearer, so he still passes in front of them. */
-    if (sim.actorMode !== "clownfish") {
+    if (sim.actorMode !== "clownfish" && sim.jelly.mount !== "hidden") {
       const j = sim.jelly;
       const split = (1 - j.unity) * 0.9;
       /* ALL composition twin of native reef_view.c: clownfish-clean
@@ -3579,6 +3582,7 @@ const zoomInBtn = document.getElementById("btn-zoom-in");
 const zoomOutBtn = document.getElementById("btn-zoom-out");
 const cameraBtns = [...document.querySelectorAll("[data-camera]")];
 const actorBtns = [...document.querySelectorAll("[data-actor]")];
+const jellyMountBtn = document.getElementById("btn-jelly-mount");
 const themeBtn = document.getElementById("btn-theme");
 const maxDot = document.getElementById("dot-max");
 
@@ -3631,11 +3635,12 @@ sim.actorMode = ["clownfish", "jellyfish", "dual"].includes(urlParams.get("actor
   ? urlParams.get("actor") : "dual";
 /* jelly mount CLI: ?jelly-mount=clownfish|screen|free,
    ?jelly-unmount, ?jelly-remount=clownfish|screen (native flags) */
-if (["clownfish", "screen", "free"].includes(settings.jellyMount))
+if (["clownfish", "screen", "free", "hidden"].includes(settings.jellyMount))
   sim.jelly.mount = settings.jellyMount;
-if (["clownfish", "screen", "free"].includes(urlParams.get("jelly-mount")))
+if (["clownfish", "screen", "free", "hidden"].includes(urlParams.get("jelly-mount")))
   sim.jelly.mount = urlParams.get("jelly-mount");
 if (urlParams.has("jelly-unmount")) sim.jelly.mount = "free";
+if (urlParams.has("jelly-hide")) sim.jelly.mount = "hidden";
 if (["clownfish", "screen"].includes(urlParams.get("jelly-remount")))
   sim.jelly.mount = urlParams.get("jelly-remount");
 const tParam = Number(urlParams.get("t"));
@@ -4267,6 +4272,12 @@ function syncUi(frame) {
     setActive(b, on);
     b.setAttribute("aria-pressed", String(on));
   });
+  /* one jellyfish toggle button cycles mount -> unmount -> hide */
+  setText(jellyMountBtn, sim.jelly.mount === "hidden" ? "jelly hide"
+    : sim.jelly.mount === "free" ? "jelly unmount" : "jelly mount");
+  setActive(jellyMountBtn, sim.jelly.mount !== "hidden");
+  jellyMountBtn.setAttribute("aria-pressed",
+    String(sim.jelly.mount !== "hidden"));
   setActive(codeBtn, ui.code);
   setActive(pauseBtn, ui.paused);
   setText(pauseBtn, ui.paused ? "resume" : "pause");
@@ -4325,6 +4336,16 @@ function setActor(mode) {
 }
 actorBtns.forEach((b) =>
   b.addEventListener("click", () => setActor(b.dataset.actor)));
+/* jellyfish mount/unmount/hide: ONE toggle button, all for the
+   jellyfish — mount (clownfish/screen) -> unmount (free drift)
+   -> hide (not painted) -> mount again */
+function cycleJellyMount() {
+  sim.jelly.mount = sim.jelly.mount === "hidden" ? "clownfish"
+    : sim.jelly.mount === "free" ? "hidden" : "free";
+  saveSettings(); renderOnce(true);
+  return sim.jelly.mount;
+}
+jellyMountBtn.addEventListener("click", cycleJellyMount);
 codeBtn.addEventListener("click", () => {
   ui.code = !ui.code; panelSection = -1; saveSettings(); renderOnce(true);
 });
@@ -4360,6 +4381,8 @@ document.addEventListener("keydown", (e) => {
     ui.paused = !ui.paused; renderOnce(true);
   } else if (k === "j") {
     setActor(sim.actorMode === "jellyfish" ? "dual" : "jellyfish");
+  } else if (k === "h") {
+    cycleJellyMount();
   } else if (k === "u") {
     sim.jelly.mount = "free"; saveSettings(); renderOnce(true);
   } else if (k === "m") {
@@ -4521,9 +4544,11 @@ window.TheReefCode = {
   state: () => sim.state(),
   spawnMorsel: () => { if (!sim.morsel) sim.spawnMorsel(); },
   /* jelly mount CLI (console): jellyUnmount(), jellyRemount("screen") */
-  jellyMount: (m) => ["clownfish", "screen", "free"].includes(m)
+  jellyMount: (m) => ["clownfish", "screen", "free", "hidden"].includes(m)
     ? (sim.jelly.mount = m, saveSettings(), renderOnce(true), m) : null,
   jellyUnmount: () => window.TheReefCode.jellyMount("free"),
   jellyRemount: (m) => ["clownfish", "screen"].includes(m)
     ? window.TheReefCode.jellyMount(m) : null,
+  jellyHide: () => window.TheReefCode.jellyMount("hidden"),
+  jellyCycle: () => cycleJellyMount(),
 };
