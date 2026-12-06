@@ -19,7 +19,7 @@ const CAM_D = 7.0;
 const LIGHT = (() => { const v = [-0.45, 0.75, -0.48];
   const n = Math.hypot(...v); return v.map((x) => x / n); })();
 const RAMP = "$QB%8&0#@oauenjzt[]{}<>rcvx+=1il!;:,";
-const FISH = 1, FIN = 2, BACK = 4;
+const FISH = 1, FIN = 2, BACK = 4, PECT = 16;
 const HANDLE = "@ascii.lab";
 const STEP = 1 / 60;                    // the clock of the swimmer
 const FLOOR = -1.42;
@@ -1983,6 +1983,7 @@ class ReefView {
   constructor() {
     this.cols = 90; this.rows = 72; this.wide = false;
     this.q = QUALITY_TIERS[0];
+    this.finType = "thin"; /* thin-line (v1.3 best) | filled sheet */
     this.alloc();
   }
   alloc() {
@@ -2383,6 +2384,13 @@ class ReefView {
       if (c < 0 || c >= cols || r < 0 || r >= rows) return;
       const i = r * cols + c;
       if (vz >= zbuf[i]) return;
+      /* filled-sheet fins: other fins never overwrite the solid
+         flank; the pectoral side fin stamps as a filled sheet
+         blended with the body beneath. Thin-line fins (default,
+         the v1.3 fish) ray over the flank exactly as before. */
+      if (kind === FIN && owner[i] === FISH &&
+          this.finType === "filled") return;
+      const overBody = kind === PECT && owner[i] === FISH;
       let g;
       if (isRay) {
         const lqx = qx > TAIL_ROOT ? bodyEnd + qx - TAIL_ROOT
@@ -2401,7 +2409,13 @@ class ReefView {
       }
       chars[i] = g;
       const i3 = i * 3;
-      ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+      if (overBody) {
+        ink[i3] = cr * 0.72 + ink[i3] * 0.28;
+        ink[i3 + 1] = cg * 0.72 + ink[i3 + 1] * 0.28;
+        ink[i3 + 2] = cb * 0.72 + ink[i3 + 2] * 0.28;
+      } else {
+        ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+      }
       owner[i] = kind;
       zbuf[i] = vz;
       dmap[i] = vz;
@@ -2432,8 +2446,11 @@ class ReefView {
     for (let pi = 0; pi < finCloud.length; pi += stride) {
       const pt = finCloud[pi];
       finPoint(pt, t, tailWalk, tailSway, phase, hzK, finP, finQ);
+      const filledPect = this.finType === "filled" &&
+        pt.kind === "pectoral";
       stampM(finP[0], finP[1], finP[2], finQ[0], finQ[1], finQ[2],
-        pt.col[0], pt.col[1], pt.col[2], pt.lum, FIN, true);
+        pt.col[0], pt.col[1], pt.col[2], pt.lum,
+        filledPect ? PECT : FIN, !filledPect);
     }
     const eyeCloud = eyePts(densityK);
     const eyeStride = stride > 2 ? 2 : 1;
@@ -2504,10 +2521,10 @@ class ReefView {
           if (edge < 0) continue;
           const roll = (Math.imul(i, 2654435761) ^ seedMix) >>> 0;
           if (roll <= 0.12 * 4294967296) continue;
-          if ((r > 0 && owner[i - cols] === FIN) ||
-              (r < rows - 1 && owner[i + cols] === FIN) ||
-              (c > 0 && owner[i - 1] === FIN) ||
-              (c < cols - 1 && owner[i + 1] === FIN)) continue;
+          if ((r > 0 && (owner[i - cols] === FIN || owner[i - cols] === PECT)) ||
+              (r < rows - 1 && (owner[i + cols] === FIN || owner[i + cols] === PECT)) ||
+              (c > 0 && (owner[i - 1] === FIN || owner[i - 1] === PECT)) ||
+              (c < cols - 1 && (owner[i + 1] === FIN || owner[i + 1] === PECT))) continue;
           chars[i] = edge;
           const i3 = i * 3;
           ink[i3] = ink[i3] * 0.78 + 0.1;
@@ -3066,7 +3083,7 @@ class ReefView {
           /* clownfish cells (FISH/FIN) hold the front layer: jelly
              must be clearly nearer to take the cell. Everything
              else (anemone/back) keeps the old tolerance. */
-          const frontHold = owner[i] === FISH || owner[i] === FIN;
+          const frontHold = owner[i] === FISH || owner[i] === FIN || owner[i] === PECT;
           if (chars[i] !== 0 &&
               pr[3] >= zbuf[i] + (frontHold ? -0.02 : 0.02)) return;
           chars[i] = glyph;
@@ -3623,6 +3640,7 @@ const zoomOutBtn = document.getElementById("btn-zoom-out");
 const cameraBtns = [...document.querySelectorAll("[data-camera]")];
 const actorBtns = [...document.querySelectorAll("[data-actor]")];
 const jellyMountBtn = document.getElementById("btn-jelly-mount");
+const finTypeBtn = document.getElementById("btn-fin-type");
 const themeBtn = document.getElementById("btn-theme");
 const maxDot = document.getElementById("dot-max");
 
@@ -3648,6 +3666,11 @@ const ui = {
     : settings.code === true, /* code panel DEFAULT OFF */
   paused: urlParams.has("t"),
   minnows: clamp(Math.round(settings.minnows ?? 7), 0, 30),
+  /* clownfish fin type toggle: thin-line (default, v1.3 best
+     fish) or filled-sheet side fin; ?fin=thin|filled wins */
+  finType: ["thin", "filled"].includes(urlParams.get("fin"))
+    ? urlParams.get("fin")
+    : settings.finType === "filled" ? "filled" : "thin",
 };
 if (window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -3656,6 +3679,7 @@ function saveSettings() {
   Object.assign(store.data.settings, {
     camera: ui.camera, zoom: ui.zoom, code: ui.code,
     minnows: ui.minnows, jellyMount: sim.jelly.mount,
+    finType: ui.finType,
     theme: document.body.classList.contains("theme-bright")
       ? "bright" : "black",
     qualityTier: quality.tier,
@@ -3696,6 +3720,7 @@ const tParam = Number(urlParams.get("t"));
 if (urlParams.has("t") && Number.isFinite(tParam) && tParam > 0)
   for (let i = 0, n = Math.round(tParam / STEP); i < n; i++) sim.step(STEP);
 const view = new ReefView();
+view.finType = ui.finType;
 let prevChars = null, prevInk = null, prevRows = 0, prevCols = 0;
 let fpsMeasured = 0, frameMsMeasured = 0;
 
@@ -4327,6 +4352,11 @@ function syncUi(frame) {
   setActive(jellyMountBtn, sim.jelly.mount !== "hidden");
   jellyMountBtn.setAttribute("aria-pressed",
     String(sim.jelly.mount !== "hidden"));
+  /* clownfish fin type toggle: thin-line <-> filled sheet */
+  setText(finTypeBtn, ui.finType === "filled" ? "fins filled" : "fins thin");
+  setActive(finTypeBtn, ui.finType === "filled");
+  finTypeBtn.setAttribute("aria-pressed",
+    String(ui.finType === "filled"));
   setActive(codeBtn, ui.code);
   setActive(pauseBtn, ui.paused);
   setText(pauseBtn, ui.paused ? "resume" : "pause");
@@ -4410,6 +4440,18 @@ function cycleJellyMount() {
   return sim.jelly.mount;
 }
 jellyMountBtn.addEventListener("click", cycleJellyMount);
+/* clownfish fin type: ONE toggle for both types — thin-line fins
+   (the v1.3 best fish, default) <-> filled-sheet side fin */
+function setFinType(type) {
+  if (type !== "thin" && type !== "filled") return null;
+  ui.finType = type; view.finType = type;
+  saveSettings(); renderOnce(true);
+  return ui.finType;
+}
+function toggleFinType() {
+  return setFinType(ui.finType === "filled" ? "thin" : "filled");
+}
+finTypeBtn.addEventListener("click", toggleFinType);
 codeBtn.addEventListener("click", () => {
   ui.code = !ui.code; panelSection = -1; saveSettings(); renderOnce(true);
 });
@@ -4447,6 +4489,8 @@ document.addEventListener("keydown", (e) => {
     setActor(sim.actorMode === "jellyfish" ? "dual" : "jellyfish");
   } else if (k === "h") {
     cycleJellyMount();
+  } else if (k === "n") {
+    toggleFinType();
   } else if (k === "u") {
     sim.jelly.mount = "free"; saveSettings(); renderOnce(true);
   } else if (k === "m") {
@@ -4615,4 +4659,7 @@ window.TheReefCode = {
     ? window.TheReefCode.jellyMount(m) : null,
   jellyHide: () => window.TheReefCode.jellyMount("hidden"),
   jellyCycle: () => cycleJellyMount(),
+  /* fin type toggle (console): finType("thin"|"filled"), finToggle() */
+  finType: (type) => setFinType(type),
+  finToggle: () => toggleFinType(),
 };
