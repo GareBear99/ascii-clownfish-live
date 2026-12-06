@@ -1534,10 +1534,16 @@ function stripeKind(s, v) {
   return kind;
 }
 
-/* body point cloud, sampled once; posed every frame */
-const BODY_PTS = (() => {
+/* body point cloud, sampled once; posed every frame.
+   Zoom density: at 150%+ the fixed cloud spreads thinner than one
+   point per glyph cell and the fish breaks apart. The fix is NOT
+   splatting points over bigger footprints (that smears the shape
+   and stripes into a blob) — it is sampling the SAME parametric
+   surface denser: profile, stripeKind and colours recomputed per
+   sample, so shape and stripe edges stay exact at every zoom. */
+function makeBodyPts(k) {
   const pts = [];
-  const NS = 132, NTH = 56;
+  const NS = 131 * k + 1, NTH = 56 * k;
   const slope = PROFILE_H.map((h, i) => {
     const i0 = Math.max(0, i - 1), i1 = Math.min(PROFILE_H.length - 1, i + 1);
     return (PROFILE_H[i1] - PROFILE_H[i0]) / (PROFILE_S[i1] - PROFILE_S[i0]);
@@ -1560,7 +1566,8 @@ const BODY_PTS = (() => {
     }
   }
   return pts;
-})();
+}
+const BODY_PTS = makeBodyPts(1);
 
 /* fins: flat sheets with rays; colour bands to a pale rim.
    [pectorals] beat like oars; only the tail pushes. */
@@ -1569,7 +1576,7 @@ function finColor(b, margin, rim) {
   if (b > margin) return [DARK, 0.5];
   return [ORANGE.map((o, k) => o * 0.94 + FACE[k] * 0.06), 0.72 + 0.2 * b];
 }
-const FIN_PTS = (() => {
+function makeFinPts(k) {
   const pts = [];
   const grid = (na, nb, fn) => {
     for (let i = 0; i < na; i++)
@@ -1579,7 +1586,7 @@ const FIN_PTS = (() => {
   /* dorsal: spiny front lobe + soft rear lobe */
   for (const [s0, s1, tall, lean] of [[0.25, 0.57, 0.15, 0.45],
                                       [0.53, 0.88, 0.125, 0.85]]) {
-    grid(60, 16, (a, b) => {
+    grid(59 * k + 1, 15 * k + 1, (a, b) => {
       const s = s0 + (s1 - s0) * a;
       const reach = tall * Math.sin(Math.PI * a ** 0.8) ** 0.8;
       return { kind: "dorsal", s, a, b, reach, lean,
@@ -1588,7 +1595,7 @@ const FIN_PTS = (() => {
     });
   }
   /* anal fin, under the rear half */
-  grid(44, 14, (a, b) => {
+  grid(43 * k + 1, 13 * k + 1, (a, b) => {
     const s = 0.62 + 0.25 * a;
     return { kind: "anal", s, a, b,
              reach: 0.135 * Math.sin(Math.PI * clamp(a * 0.9 + 0.1, 0, 1)) ** 0.6,
@@ -1596,7 +1603,7 @@ const FIN_PTS = (() => {
   });
   /* pelvic fins, a pair under the chest */
   for (const side of [-1, 1]) {
-    grid(26, 14, (a, b) => {
+    grid(25 * k + 1, 13 * k + 1, (a, b) => {
       const s = 0.37 + 0.09 * a;
       return { kind: "pelvic", s, a, b, side,
                reach: 0.17 * (0.55 + 0.45 * Math.sin(Math.PI * a) ** 0.7),
@@ -1604,17 +1611,17 @@ const FIN_PTS = (() => {
     });
   }
   /* tail: a rounded fan that carries the body wave further */
-  for (let i = 0; i < 60; i++) {
-    for (let j = 0; j < 24; j++) {
-      const a = -1 + 2 * i / 59, b = j / 23;
+  for (let i = 0; i < 59 * k + 1; i++) {
+    for (let j = 0; j < 23 * k + 1; j++) {
+      const a = -1 + 2 * i / (59 * k), b = j / (23 * k);
       pts.push({ kind: "tail", a, b, margin: 0.76, rim: 0.94 });
     }
   }
   /* pectorals */
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 38; i++) {
-      for (let j = 0; j < 18; j++) {
-        const a = -1 + 2 * i / 37, b = j / 17;
+    for (let i = 0; i < 37 * k + 1; i++) {
+      for (let j = 0; j < 17 * k + 1; j++) {
+        const a = -1 + 2 * i / (37 * k), b = j / (17 * k);
         pts.push({ kind: "pectoral", a, b, side, margin: 0.74, rim: 0.93 });
       }
     }
@@ -1666,7 +1673,8 @@ const FIN_PTS = (() => {
     }
   }
   return pts;
-})();
+}
+const FIN_PTS = makeFinPts(1);
 
 /* sway(s', t - dt) with the frame's constants folded in:
    hzK = TAU * min(SWIM.hz, 1), phase = SWIM.phase */
@@ -1729,11 +1737,12 @@ function finPoint(pt, t, tailWalk, tailSway, phase, hzK, p, q) {
 }
 
 /* flat twins: [x-ish..., colour, ...] per point, stride-friendly */
-const BODY_FLAT = (() => {
-  const n = BODY_PTS.length;
+function makeBodyFlat(k) {
+  const bodyPts = k === 1 ? BODY_PTS : makeBodyPts(k);
+  const n = bodyPts.length;
   const flat = new Float32Array(n * 10);
   const kind = new Uint8Array(n);
-  BODY_PTS.forEach((pt, i) => {
+  bodyPts.forEach((pt, i) => {
     const o = i * 10;
     flat[o] = pt.s; flat[o + 1] = pt.si; flat[o + 2] = pt.y;
     flat[o + 3] = pt.z;
@@ -1743,21 +1752,31 @@ const BODY_FLAT = (() => {
     kind[i] = pt.kind;
   });
   return { flat, kind, n };
-})();
+}
+const BODY_FLAT = makeBodyFlat(1);
+/* denser exact-surface clouds, built lazily on first zoomed frame */
+const BODY_FLATS = [BODY_FLAT, null, null];
+const FIN_TIERS = [FIN_PTS, null, null];
+function bodyFlat(k) {
+  return BODY_FLATS[k - 1] || (BODY_FLATS[k - 1] = makeBodyFlat(k));
+}
+function finPts(k) {
+  return FIN_TIERS[k - 1] || (FIN_TIERS[k - 1] = makeFinPts(k));
+}
 
-const EYE_PTS = (() => {
+function makeEyePts(k) {
   const pts = [];
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 9; i++) {
-      for (let j = 0; j < 28; j++) {
-        const u = i / 8, k = j / 28 * TAU;
+    for (let i = 0; i < 8 * k + 1; i++) {
+      for (let j = 0; j < 28 * k; j++) {
+        const u = i / (8 * k), ang = j / (28 * k) * TAU;
         const r = 0.041 * u;
-        const s = 0.115 + r * Math.cos(k);
-        const y = 0.05 + r * Math.sin(k);
+        const s = 0.115 + r * Math.cos(ang);
+        const y = 0.05 + r * Math.sin(ang);
         const z = side * (halfWidth(s) *
           Math.sqrt(clamp(1 - (y / halfHeight(s)) ** 2, 0.05, 1)) + 0.03);
         let col = u < 0.6 ? rgb(58, 34, 30) : rgb(255, 190, 96);
-        if (u > 0.15 && u < 0.42 && Math.abs(k - 2.2) < 0.45)
+        if (u > 0.15 && u < 0.42 && Math.abs(ang - 2.2) < 0.45)
           col = rgb(235, 225, 215);
         pts.push({ s, y, z, col, lum: u < 0.6 ? 0.62 : 0.72,
           swayAmp: 0.014 + 0.105 * s * s, swayPhase: -3.4 * s, swayDt: 0,
@@ -1766,7 +1785,12 @@ const EYE_PTS = (() => {
     }
   }
   return pts;
-})();
+}
+const EYE_PTS = makeEyePts(1);
+const EYE_TIERS = [EYE_PTS, null, null];
+function eyePts(k) {
+  return EYE_TIERS[k - 1] || (EYE_TIERS[k - 1] = makeEyePts(k));
+}
 
 /* ---- the bottom: sand, rocks, corals --------------------------------
    All of it stays put; the camera moves. */
@@ -2231,8 +2255,8 @@ class ReefView {
     if (!this._reach) {
       this._reach = new Float32Array(76);
       this._swayAlong = new Float32Array(76);
-      this._reachS = new Float32Array(132);
-      this._swayS = new Float32Array(132);
+      this._reachS = new Float32Array(131 * 3 + 1);
+      this._swayS = new Float32Array(131 * 3 + 1);
     }
     const reach = this._reach, swayAlong = this._swayAlong;
     for (let i = 0; i < 76; i++) swayAlong[i] = sway(i / 75 * 1.5, t);
@@ -2247,10 +2271,15 @@ class ReefView {
       return reach[i] + (reach[i + 1] - reach[i]) * (fr - i);
     };
     const bodyEnd = reachAt(0.98) - 0.45;
+    /* zoom density tier: sample the exact fish surface 2x from
+       130% zoom, 3x from 210% — shape/stripes/fin lines exact,
+       no splat. 100% uses the original cloud untouched. */
+    const densityK = userZoom >= 2.1 ? 3 : userZoom >= 1.3 ? 2 : 1;
+    const bodyNS = 131 * densityK + 1;
     const reachS = this._reachS, swayS = this._swayS;
-    for (let i = 0; i < 132; i++) {
-      reachS[i] = reachAt(i / 131);
-      swayS[i] = sway(i / 131, t);
+    for (let i = 0; i < bodyNS; i++) {
+      reachS[i] = reachAt(i / (bodyNS - 1));
+      swayS[i] = sway(i / (bodyNS - 1), t);
     }
     const cYaw = Math.cos(yaw), sYaw = Math.sin(yaw);
     const cPitch = Math.cos(pitch), sPitch = Math.sin(pitch);
@@ -2283,17 +2312,12 @@ class ReefView {
     const facing = ease((-sYaw * cPitch - 0.35) / 0.45);
     const shineK = 0.25 + 0.75 * facing;
     const stride = q.stride;
-    /* zoom density: the body/fin point cloud is fixed, so at 150%
-       zoom the points spread thinner than one per glyph cell and
-       the fish breaks apart into holes. Splat each body/fin point
-       over a footprint that grows with user zoom (3x3 from 135%,
-       5x5 from 240%); the 100% paint is untouched. */
-    const splatR = userZoom >= 2.4 ? 2 : userZoom >= 1.35 ? 1 : 0;
 
     /* body: flat points, fully inline stamp */
     {
-      const flat = BODY_FLAT.flat, kinds = BODY_FLAT.kind;
-      for (let pi = 0; pi < BODY_FLAT.n; pi += stride) {
+      const bodyCloud = bodyFlat(densityK);
+      const flat = bodyCloud.flat, kinds = bodyCloud.kind;
+      for (let pi = 0; pi < bodyCloud.n; pi += stride) {
         const o = pi * 10, si = flat[o + 1] | 0;
         const lx = reachS[si] - 0.45, ly = flat[o + 2];
         const lz = flat[o + 3] + swayS[si];
@@ -2304,8 +2328,9 @@ class ReefView {
         const sy = midY - shrink *
           (m10 * lx + m11 * ly + m12 * lz + tY - centre[1]);
         const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
-        if (c < -splatR || c >= cols + splatR ||
-            r < -splatR || r >= rows + splatR) continue;
+        if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
+        const i = r * cols + c;
+        if (vz >= zbuf[i]) continue;
         const nx = flat[o + 4], ny = flat[o + 5], nz = flat[o + 6];
         let lit = nx * llx + ny * lly + nz * llz;
         lit = lit < 0 ? 0 : lit > 1 ? 1 : lit;
@@ -2326,33 +2351,25 @@ class ReefView {
         lum += 0.3 * shine;
         if (lum > 1) lum = 1;
         const rampIdx = Math.floor((1 - lum) ** 1.3 * (RAMP.length - 1));
-        const glyph = RAMP_G[rampIdx < 0 ? 0 :
+        chars[i] = RAMP_G[rampIdx < 0 ? 0 :
           rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
+        const i3 = i * 3;
         let cr = flat[o + 7] * toneK + shineAdd;
         let cg = flat[o + 8] * toneK + shineAdd;
         let cb = flat[o + 9] * toneK + shineAdd;
-        cr = cr > 1 ? 1 : cr; cg = cg > 1 ? 1 : cg; cb = cb > 1 ? 1 : cb;
-        for (let dy = -splatR; dy <= splatR; dy++)
-        for (let dx = -splatR; dx <= splatR; dx++) {
-          const cc = c + dx;
-          const rr = r + dy;
-          if (cc < 0 || cc >= cols || rr < 0 || rr >= rows) continue;
-          const i = rr * cols + cc;
-          if (vz >= zbuf[i]) continue;
-          chars[i] = glyph;
-          const i3 = i * 3;
-          ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
-          owner[i] = FISH;
-          zbuf[i] = vz;
-          dmap[i] = vz;
-        }
+        ink[i3] = cr > 1 ? 1 : cr;
+        ink[i3 + 1] = cg > 1 ? 1 : cg;
+        ink[i3 + 2] = cb > 1 ? 1 : cb;
+        owner[i] = FISH;
+        zbuf[i] = vz;
+        dmap[i] = vz;
       }
     }
 
     /* scalar stamp through M for fins and eyes (ray = line glyph
        from p towards q, like the fin sheets) */
     const stampM = (px, py, pz, qx, qy, qz, cr, cg, cb, lum, kind,
-                    isRay, doSplat) => {
+                    isRay) => {
       const lx = px > TAIL_ROOT ? bodyEnd + px - TAIL_ROOT
                                 : reachAt(px + 0.45) - 0.45;
       const vz = m20 * lx + m21 * py + m22 * pz + tZ;
@@ -2362,17 +2379,11 @@ class ReefView {
       const sy = midY - shrink *
         (m10 * lx + m11 * py + m12 * pz + tY - centre[1]);
       const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
-      const sr = doSplat ? splatR : 0;
-      if (c < -sr || c >= cols + sr || r < -sr || r >= rows + sr) return;
+      if (c < 0 || c >= cols || r < 0 || r >= rows) return;
+      const i = r * cols + c;
+      if (vz >= zbuf[i]) return;
       let g;
-      if (isRay && sr > 0) {
-        /* zoomed fin: line glyphs (- / \) leave black gaps between
-           strokes and the fin reads broken; use the solid ramp
-           glyph at this density instead */
-        const rampIdx = Math.floor((1 - lum) ** 1.3 * (RAMP.length - 1));
-        g = RAMP_G[rampIdx < 0 ? 0 :
-          rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
-      } else if (isRay) {
+      if (isRay) {
         const lqx = qx > TAIL_ROOT ? bodyEnd + qx - TAIL_ROOT
                                    : reachAt(qx + 0.45) - 0.45;
         const qvz = m20 * lqx + m21 * qy + m22 * qz + tZ;
@@ -2387,20 +2398,12 @@ class ReefView {
         g = RAMP_G[rampIdx < 0 ? 0 :
           rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
       }
-      for (let dy = -sr; dy <= sr; dy++)
-      for (let dx = -sr; dx <= sr; dx++) {
-        const cc = c + dx;
-        const rr = r + dy;
-        if (cc < 0 || cc >= cols || rr < 0 || rr >= rows) continue;
-        const i = rr * cols + cc;
-        if (vz >= zbuf[i]) continue;
-        chars[i] = g;
-        const i3 = i * 3;
-        ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
-        owner[i] = kind;
-        zbuf[i] = vz;
-        dmap[i] = vz;
-      }
+      chars[i] = g;
+      const i3 = i * 3;
+      ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+      owner[i] = kind;
+      zbuf[i] = vz;
+      dmap[i] = vz;
     };
 
     /* tail walk: the fin blade bends with the wave, does not stretch */
@@ -2424,18 +2427,19 @@ class ReefView {
     }
     const tailSway = sway(0.98, t);
     const finP = [0, 0, 0], finQ = [0, 0, 0];
-    for (let pi = 0; pi < FIN_PTS.length; pi += stride) {
-      const pt = FIN_PTS[pi];
+    const finCloud = finPts(densityK);
+    for (let pi = 0; pi < finCloud.length; pi += stride) {
+      const pt = finCloud[pi];
       finPoint(pt, t, tailWalk, tailSway, phase, hzK, finP, finQ);
       stampM(finP[0], finP[1], finP[2], finQ[0], finQ[1], finQ[2],
-        pt.col[0], pt.col[1], pt.col[2], pt.lum, FIN, true, true);
+        pt.col[0], pt.col[1], pt.col[2], pt.lum, FIN, true);
     }
+    const eyeCloud = eyePts(densityK);
     const eyeStride = stride > 2 ? 2 : 1;
-    for (let pi = 0; pi < EYE_PTS.length; pi += eyeStride) {
-      const pt = EYE_PTS[pi];
+    for (let pi = 0; pi < eyeCloud.length; pi += eyeStride) {
+      const pt = eyeCloud[pi];
       stampM(pt.s - 0.45, pt.y, pt.z + swayAt(pt, phase, hzK) - 0.004,
-        0, 0, 0, pt.col[0], pt.col[1], pt.col[2], pt.lum, FISH, false,
-        false);
+        0, 0, 0, pt.col[0], pt.col[1], pt.col[2], pt.lum, FISH, false);
     }
 
     /* rocks + anemone foot: static world points through V only */
