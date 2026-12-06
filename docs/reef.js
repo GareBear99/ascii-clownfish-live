@@ -19,7 +19,7 @@ const CAM_D = 7.0;
 const LIGHT = (() => { const v = [-0.45, 0.75, -0.48];
   const n = Math.hypot(...v); return v.map((x) => x / n); })();
 const RAMP = "$QB%8&0#@oauenjzt[]{}<>rcvx+=1il!;:,";
-const FISH = 1, FIN = 2, BACK = 4, PECT = 16;
+const FISH = 1, FIN = 2, BACK = 4;
 const HANDLE = "@ascii.lab";
 const STEP = 1 / 60;                    // the clock of the swimmer
 const FLOOR = -1.42;
@@ -2272,15 +2272,10 @@ class ReefView {
       return reach[i] + (reach[i + 1] - reach[i]) * (fr - i);
     };
     const bodyEnd = reachAt(0.98) - 0.45;
-    /* Density tier follows EFFECTIVE projected scale, not user
-       zoom alone: clownfish-only lean-in (cam.zoom to 1.34) at
-       100% already projects the flank wider than the v1.3 frame,
-       so the fixed cloud's theta rows spread past one glyph row
-       and fin line-glyphs showed through / over the side. Sample
-       the exact surface 2x from scale 600, 3x from 1300 (and at
-       the old user-zoom tiers) — shape/stripes exact, no splat. */
-    const densityK = userZoom >= 2.1 || scale >= 1300 ? 3
-      : userZoom >= 1.3 || scale >= 600 ? 2 : 1;
+    /* Best working clownfish (Gary): the v1.3 fish exactly —
+       fixed point cloud, thin-line fins over the flank, side fin
+       visible. No density tiers, no splat, no fin ban. */
+    const densityK = 1;
     const bodyNS = 131 * densityK + 1;
     const reachS = this._reachS, swayS = this._swayS;
     for (let i = 0; i < bodyNS; i++) {
@@ -2388,13 +2383,6 @@ class ReefView {
       if (c < 0 || c >= cols || r < 0 || r >= rows) return;
       const i = r * cols + c;
       if (vz >= zbuf[i]) return;
-      /* Other fins never overwrite the solid flank: their thin
-         line glyphs over a body cell read as obstruction/holes.
-         The pectoral is the side fin and belongs ON the flank, so
-         it stamps as a filled sheet (ramp glyph, blended with the
-         body beneath) instead of sparse rays. */
-      if (kind === FIN && owner[i] === FISH) return;
-      const overBody = kind === PECT && owner[i] === FISH;
       let g;
       if (isRay) {
         const lqx = qx > TAIL_ROOT ? bodyEnd + qx - TAIL_ROOT
@@ -2413,13 +2401,7 @@ class ReefView {
       }
       chars[i] = g;
       const i3 = i * 3;
-      if (overBody) {
-        ink[i3] = cr * 0.72 + ink[i3] * 0.28;
-        ink[i3 + 1] = cg * 0.72 + ink[i3 + 1] * 0.28;
-        ink[i3 + 2] = cb * 0.72 + ink[i3 + 2] * 0.28;
-      } else {
-        ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
-      }
+      ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
       owner[i] = kind;
       zbuf[i] = vz;
       dmap[i] = vz;
@@ -2450,10 +2432,8 @@ class ReefView {
     for (let pi = 0; pi < finCloud.length; pi += stride) {
       const pt = finCloud[pi];
       finPoint(pt, t, tailWalk, tailSway, phase, hzK, finP, finQ);
-      const pectoral = pt.kind === "pectoral";
       stampM(finP[0], finP[1], finP[2], finQ[0], finQ[1], finQ[2],
-        pt.col[0], pt.col[1], pt.col[2], pt.lum,
-        pectoral ? PECT : FIN, !pectoral);
+        pt.col[0], pt.col[1], pt.col[2], pt.lum, FIN, true);
     }
     const eyeCloud = eyePts(densityK);
     const eyeStride = stride > 2 ? 2 : 1;
@@ -2524,10 +2504,10 @@ class ReefView {
           if (edge < 0) continue;
           const roll = (Math.imul(i, 2654435761) ^ seedMix) >>> 0;
           if (roll <= 0.12 * 4294967296) continue;
-          if ((r > 0 && (owner[i - cols] === FIN || owner[i - cols] === PECT)) ||
-              (r < rows - 1 && (owner[i + cols] === FIN || owner[i + cols] === PECT)) ||
-              (c > 0 && (owner[i - 1] === FIN || owner[i - 1] === PECT)) ||
-              (c < cols - 1 && (owner[i + 1] === FIN || owner[i + 1] === PECT))) continue;
+          if ((r > 0 && owner[i - cols] === FIN) ||
+              (r < rows - 1 && owner[i + cols] === FIN) ||
+              (c > 0 && owner[i - 1] === FIN) ||
+              (c < cols - 1 && owner[i + 1] === FIN)) continue;
           chars[i] = edge;
           const i3 = i * 3;
           ink[i3] = ink[i3] * 0.78 + 0.1;
@@ -3086,7 +3066,7 @@ class ReefView {
           /* clownfish cells (FISH/FIN) hold the front layer: jelly
              must be clearly nearer to take the cell. Everything
              else (anemone/back) keeps the old tolerance. */
-          const frontHold = owner[i] === FISH || owner[i] === FIN || owner[i] === PECT;
+          const frontHold = owner[i] === FISH || owner[i] === FIN;
           if (chars[i] !== 0 &&
               pr[3] >= zbuf[i] + (frontHold ? -0.02 : 0.02)) return;
           chars[i] = glyph;
