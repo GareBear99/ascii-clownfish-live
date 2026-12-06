@@ -26,7 +26,7 @@ const FLOOR = -1.42;
 const PIVOT = [0.05, -0.55, 0.40], ORBIT = 0.24, TILT = 0.22;
 const REF = 22.0, PECT_HZ = 1.3;
 const W1 = 3 * TAU / REF, W2 = 4 * TAU / REF, W3 = 8 * TAU / REF;
-const DEPTH_NEAR = 1.0, DEPTH_FAR = 3.5, DEPTH_DARK = 0.30;
+const DEPTH_NEAR = 1.0, DEPTH_FAR = 3.5, DEPTH_DARK = 0.30; /* v1.3.4 exact */
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const ease = (x) => { x = clamp(x, 0, 1); return (3 - 2 * x) * x * x; };
@@ -1277,7 +1277,11 @@ class ReefSim {
     this.jelly = { phase: 0, unity: 0.5, pulseHz: 0.3, sep: 2.3,
       heart: 0, centre: [0, 0.85, -0.85],
       a: [-1.15, 0.85, -0.85], b: [1.15, 0.85, -0.85],
-      signalA: 0, signalB: 0, activity: 0 };
+      signalA: 0, signalB: 0, activity: 0,
+      /* mount (Gary CLI, native twin): clownfish default composed
+         behind/above him; screen anchored to frame; free unmounted
+         own drift in a bounded tank, constant size, no follow */
+      mount: "clownfish", vel: [0.07, 0.03, 0.02] };
     this._pose = { place: [0, 0, 0], yaw: 0, pitch: 0 };
     const { place, yaw, pitch } = this.fish.poseInto(this._pose);
     for (let i = 0; i < 240; i++)
@@ -1372,6 +1376,24 @@ class ReefSim {
     if (this.actorMode === "dual") add(f.p, 0.55);
     if (this.morsel) add(this.morsel.pos, 0.65 * signalA + 0.2);
     tx /= w; ty = clamp(ty / w + 0.62, -0.25, 1.10);
+    if (j.mount === "free") {
+      const sp = 0.6 + 0.8 * activity;
+      const xlim = Math.max(0.15, 1.85 - (j.sep / 2 + 0.55));
+      const lo = [-xlim, 0.15, -1.25], hi = [xlim, 0.75, -0.65];
+      for (let k2 = 0; k2 < 3; k2++) {
+        j.centre[k2] += j.vel[k2] * sp * dt;
+        if (j.centre[k2] < lo[k2]) {
+          j.centre[k2] = lo[k2]; j.vel[k2] = Math.abs(j.vel[k2]);
+        } else if (j.centre[k2] > hi[k2]) {
+          j.centre[k2] = hi[k2]; j.vel[k2] = -Math.abs(j.vel[k2]);
+        }
+      }
+    } else if (j.mount === "screen") {
+      const k2 = Math.min(1, dt * 0.8);
+      j.centre[0] += (0 - j.centre[0]) * k2;
+      j.centre[1] += (0.85 - j.centre[1]) * k2;
+      j.centre[2] += (-0.85 - j.centre[2]) * k2;
+    } else {
     /* jelly ride high AND fairly in front of the anemone
        (anemone z=0.40): reef still steers x/y, but z is held
        ~1.15 in front so bells/tentacles read in front of the
@@ -1381,6 +1403,7 @@ class ReefSim {
     j.centre[0] += (tx - j.centre[0]) * k;
     j.centre[1] += (ty - j.centre[1]) * k;
     j.centre[2] += (tz - j.centre[2]) * k;
+    }
     const split = (1 - j.unity) * 0.9; /* halves out of phase apart */
     const liftA = 0.10 * Math.sin(j.phase - split);
     const liftB = 0.10 * Math.sin(j.phase + split);
@@ -1445,7 +1468,8 @@ class ReefSim {
     return {
       time: this.time,
       actor_mode: this.actorMode,
-      jelly: { unity: this.jelly.unity, pulse_hz: this.jelly.pulseHz,
+      jelly: { mount: this.jelly.mount,
+        unity: this.jelly.unity, pulse_hz: this.jelly.pulseHz,
         sep: this.jelly.sep, heart: this.jelly.heart,
         activity: this.jelly.activity, memory: 0 },
       clownfish_mode: this.fish.mode,
@@ -1780,7 +1804,7 @@ const ROCK_PTS = (() => {
   };
   for (const [cx, cz, rx, ry, rz, seed] of ROCKS) {
     const far = clamp(1.0 - (cz + 1.0) / 6.0, 0.35, 1.0);
-    const colFn = (lit) => rgb(104, 116, 150).map((c) => c * (0.20 + 0.50 * lit) * far);
+    const colFn = (lit) => rgb(104, 116, 150).map((c) => c * (0.20 + 0.50 * lit) * far); /* v1.3 rock */
     colFn.lump = (th, ph) => 1 + 0.10 * Math.sin(5 * ph + seed) *
       Math.sin(3 * th + seed) + 0.06 * Math.sin(11 * ph + 2 * seed);
     dome([cx, FLOOR, cz], [rx, ry, rz], colFn,
@@ -1788,7 +1812,7 @@ const ROCK_PTS = (() => {
   }
   /* the fleshy foot of the anemone, on its rock */
   dome([LAYOUT_WEED[0], LAYOUT_WEED[1] - 0.06, LAYOUT_WEED[2]], MOUND,
-       (lit) => STEM.map((c) => c * (0.14 + 0.30 * lit)),
+       (lit) => STEM.map((c) => c * (0.14 + 0.30 * lit)), /* v1.3 foot */
        (lit) => 0.10 + 0.25 * lit, 22, 56);
   return pts;
 })();
@@ -1863,7 +1887,7 @@ const SAND_FLAT = (() => {
     const o = i * 8;
     flat[o] = pt.x; flat[o + 1] = pt.y; flat[o + 2] = pt.z;
     flat[o + 3] = clamp(1.0 - (pt.z + 1.5) / 6.5, 0.15, 1.0);
-    flat[o + 4] = pt.ripple ? 0.56 : 0.36;
+    flat[o + 4] = pt.ripple ? 0.56 : 0.36; /* v1.3 sand */
     flat[o + 5] = pt.x * 5.0; flat[o + 6] = pt.z * 3.0;
     flat[o + 7] = pt.z * 4.0 + pt.x;
     glyph[i] = pt.ripple ? G_TILDE : G_DOT;
@@ -1999,9 +2023,11 @@ class ReefView {
       /* widen preview (dual main): camera pulled back ~22% so the
          whole reef breathes; jellyfish bodies scaled up below so
          their portrait detail survives the wider frame */
-      const dualWide = sim.actorMode === "dual";
-      scale = (dualWide ? 468.0 : 600.0) * rows / 72.0;
-      midY = rows * CH * (dualWide ? 0.47 : 0.52);
+      /* ALL uses the other actors' formats, not a third widen
+         format: clownfish-clean wide base carries the frame, jelly
+         pair layered at jellyfish-format screen scale below. */
+      scale = 660.0 * rows / 72.0;
+      midY = rows * CH * 640.0 / 1296.0;
     } else if (rows / cols > 0.95) {
       /* tall portrait (code off): same framing, grid-size relative */
       scale = 740.0 * cols / 90.0;
@@ -2020,20 +2046,21 @@ class ReefView {
       camX = c[0]; camY = c[1]; camZ = c[2]; lead = 0; zoom = 1.0 * userZoom;
     } else if (cameraName === "full") {
       camX = 0; camY = -0.5; camZ = 0; lead = 0; zoom = 0.45 * userZoom;
+    } else if (sim.actorMode === "jellyfish" &&
+               sim.jelly.mount === "free") {
+      camX = 0; camY = 0.55; camZ = -0.85; lead = 0;
+      zoom = 0.92 * userZoom;
     } else if (sim.actorMode === "jellyfish") {
       camX = sim.jelly.centre[0]; camY = sim.jelly.centre[1] - 0.15;
       camZ = sim.jelly.centre[2]; lead = 0; zoom = 0.92 * userZoom;
-    } else if (sim.actorMode === "dual") {
-      /* widen: frame jelly pair (upper) + clownfish (lower) together,
-         neither obstructing the other */
-      camX = 0.72 * sim.jelly.centre[0] + 0.28 * f.p[0];
-      camY = 0.68 * sim.jelly.centre[1] + 0.32 * f.p[1] - 0.18;
-      camZ = 0.72 * sim.jelly.centre[2] + 0.28 * f.p[2];
-      lead = 0; zoom = 0.80 * userZoom;
     } else {
+      /* ALL and clownfish share the clean v1.3 clownfish camera;
+         in ALL the jelly pair is composed behind/above him. */
       const cam = sim.camera;
       camX = cam.x; camY = 0.62 * cam.y - 0.10; camZ = cam.z;
-      lead = 0.11 * cam.lead; zoom = cam.zoom * userZoom;
+      lead = 0.11 * cam.lead;
+      /* clean v1.3 clownfish composition: fish large in frame */
+      zoom = cam.zoom * userZoom; /* v1.3 swimmer zoom only, no floor */
     }
     scale *= zoom;
     const swing = ORBIT * (camX - PIVOT[0]);
@@ -2082,7 +2109,7 @@ class ReefView {
       const k = 0.5 + 0.5 * dz, i = r * cols + c, i3 = i * 3;
       chars[i] = G_DOT;
       ink[i3] = 64 / 255 * k; ink[i3 + 1] = 84 / 255 * k;
-      ink[i3 + 2] = 112 / 255 * k;
+      ink[i3 + 2] = 112 / 255 * k; /* v1.3 water dots */
       dmap[i] = 4.0;
     }
     for (const [mx, my, mz, mw] of WATER_DOTS.motes) {
@@ -2095,7 +2122,7 @@ class ReefView {
       const i = r * cols + c, i3 = i * 3;
       chars[i] = tw > 0.7 ? G_STAR : G_PLUS;
       ink[i3] = 70 / 255 * k; ink[i3 + 1] = 118 / 255 * k;
-      ink[i3 + 2] = 160 / 255 * k;
+      ink[i3 + 2] = 160 / 255 * k; /* v1.3 water motes */
       dmap[i] = 1.0;
     }
 
@@ -2152,14 +2179,14 @@ class ReefView {
       const pr = projectScalar(x, y, z);
       const bx = pr[0], by = pr[1], shrink = pr[2];
       if (bx <= -300 || bx >= W + 300) continue;
-      const toneK = clamp(0.75 - 0.12 * z, 0.3, 0.7);
+      const toneK = clamp(0.75 - 0.12 * z, 0.3, 0.7); /* v1.3 coral */
       const colR = tone[0] * toneK, colG = tone[1] * toneK;
       const colB = tone[2] * toneK;
       const { twigs, buds } = coralShape(seed);
       const leanAmp = 0.06 * Math.sin(W1 * t + 0.7 * seed);
       const sz = size * shrink;
       for (const [x0, y0, x1, y1, level, lean0, lean1] of twigs) {
-        const k = 0.55 + 0.1 * (5 - level);
+        const k = 0.55 + 0.1 * (5 - level); /* v1.3 twig */
         stroke(bx + sz * (x0 + leanAmp * lean0), by - sz * y0,
                bx + sz * (x1 + leanAmp * lean1), by - sz * y1,
                colR * k, colG * k, colB * k, z);
@@ -2275,10 +2302,10 @@ class ReefView {
         let lum, toneK, shineAdd;
         if (kind === 2) { lum = 0.42; toneK = 1.0; shineAdd = 0; }
         else if (kind === 1) {
-          lum = 0.86 + 0.14 * lit; toneK = 0.82 + 0.18 * lit;
+          lum = 0.86 + 0.14 * lit; toneK = 0.82 + 0.18 * lit; /* v1.3 white */
           shineAdd = 0.75 * shine;
         } else {
-          lum = 0.66 + 0.3 * lit; toneK = 0.42 + 0.58 * lit;
+          lum = 0.66 + 0.3 * lit; toneK = 0.42 + 0.58 * lit; /* v1.3 shade */
           shineAdd = 0.75 * shine;
         }
         lum += 0.3 * shine;
@@ -2634,7 +2661,7 @@ class ReefView {
             let g, k;
             if (rim) {
               g = lineGlyph(-oy, ox);
-              k = (0.50 + 0.38 * lit + 0.22 * tipness) *
+              k = (0.50 + 0.38 * lit + 0.22 * tipness) * /* v1.3 rim */
                 (tab.broken[i * SAMPLES + sIdx] ? 1.0 : 0.45);
             } else {
               const value = 0.14 + 0.24 * lit + 0.42 * tip2 +
@@ -2642,7 +2669,7 @@ class ReefView {
               const fillIdx = Math.floor(value * 1.25 * FILL_G.length);
               g = FILL_G[fillIdx < 0 ? 0 :
                 fillIdx > FILL_G.length - 1 ? FILL_G.length - 1 : fillIdx];
-              k = 0.16 + 0.26 * lit + 0.5 * tip2;
+              k = 0.16 + 0.26 * lit + 0.5 * tip2; /* v1.3 fill */
             }
             const shineK2 = shine * (rim ? 0.62 : 0.34);
             chars[idx] = g;
@@ -2783,7 +2810,7 @@ class ReefView {
             if ((r * 2 + c) % 5 === 0) {
               chars[i] = G_SLASH;
               const i3 = i * 3;
-              ink[i3] = 46 / 255 * li;
+              ink[i3] = 46 / 255 * li; /* v1.3 dust */
               ink[i3 + 1] = 84 / 255 * li;
               ink[i3 + 2] = 108 / 255 * li;
               dmap[i] = 4.0;
@@ -2949,14 +2976,45 @@ class ReefView {
     if (sim.actorMode !== "clownfish") {
       const j = sim.jelly;
       const split = (1 - j.unity) * 0.9;
+      /* ALL composition twin of native reef_view.c: clownfish-clean
+         frame in front, jellyfish format behind/above, depth-
+         normalized so screen size/separation stay stable. */
+      let jellyBody = 1.0;
+      let posA = j.a, posB = j.b;
+      if (sim.actorMode === "dual") {
+        const target = (this.wide ? 552.0 * rows / 72.0
+                                  : 400.0 * cols / 90.0) * userZoom;
+        const screenM = j.mount === "screen";
+        const freeM = j.mount === "free";
+        const cz = freeM ? j.centre[2]
+          : (screenM ? camZ : f.p[2]) - 0.15;
+        const depthK = clamp((CAM_D + cz) / CAM_D, 0.75, 1.25);
+        jellyBody = clamp(target / scale * depthK, 0.35, 1.0);
+        const sep = (this.wide ? clamp(0.85 + 0.42 * j.sep, 1.30, 1.82)
+                               : clamp(0.38 + 0.19 * j.sep, 0.58, 0.78))
+                    * depthK;
+        const cx = freeM ? j.centre[0]
+          : screenM ? camX
+          : f.p[0] + clamp((j.centre[0] - f.p[0]) * 0.08,
+                                  -0.08, 0.08) * depthK;
+        const cy = freeM ? j.centre[1]
+          : camY + ((this.wide ? 0.34 : 0.30) +
+            (screenM ? 0
+             : clamp((j.centre[1] - f.p[1] - 0.62) * 0.12, -0.08, 0.08)))
+            * depthK;
+        posA = [cx - sep / 2, cy + (j.a[1] - j.centre[1]) * jellyBody,
+                cz - 0.05 * (1 - j.heart)];
+        posB = [cx + sep / 2, cy + (j.b[1] - j.centre[1]) * jellyBody,
+                cz + 0.05 * (1 - j.heart)];
+      }
       const halves = [
-        { pos: j.a, col: [0.82, 0.18, 0.72], ph: j.phase - split, side: -1 },
-        { pos: j.b, col: [0.12, 0.70, 0.86], ph: j.phase + split, side: 1 },
+        { pos: posA, col: [1.0, 0.28, 0.88], ph: j.phase - split, side: -1 },
+        { pos: posB, col: [0.22, 0.92, 1.0], ph: j.phase + split, side: 1 },
       ];
       for (const h of halves) {
         const pulse = 0.5 + 0.5 * Math.sin(h.ph);
-        const bellR = 0.50 * (1.12 - 0.30 * pulse); /* widen: portrait scale */
-        const bellH = 0.40 * (0.82 + 0.38 * pulse);
+        const bellR = 0.50 * jellyBody * (1.12 - 0.30 * pulse);
+        const bellH = 0.40 * jellyBody * (0.82 + 0.38 * pulse);
         const stamp = (px, py, pz, glyph, k) => {
           const pr = projectScalar(px, py, pz);
           const c = Math.floor(pr[0] / CW), r = Math.floor(pr[1] / CH);
@@ -2970,7 +3028,7 @@ class ReefView {
               pr[3] >= zbuf[i] + (frontHold ? -0.02 : 0.02)) return;
           chars[i] = glyph;
           const i3 = i * 3;
-          const dk = k * 0.85; /* depth-darkened ink */
+          const dk = k * 1.0; /* ink x1.0: no darken, no brighten */
           ink[i3] = Math.min(1, h.col[0] * dk);
           ink[i3 + 1] = Math.min(1, h.col[1] * dk);
           ink[i3 + 2] = Math.min(1, h.col[2] * dk);
@@ -3000,14 +3058,14 @@ class ReefView {
            they curve toward the other half (the heart outline) */
         for (let ti = 0; ti < 11; ti++) {
           const fx = (ti - 5) / 5;
-          const len = 1.38 + 0.26 * Math.sin(ti * 2.3);
+          const len = (1.38 + 0.26 * Math.sin(ti * 2.3)) * jellyBody;
           for (let s2 = 0; s2 <= 38; s2++) {
             const v = s2 / 38;
-            const wave = 0.13 * v * Math.sin(h.ph * 1.6 - v * 5.2 + ti * 1.1);
-            const inward = -h.side * j.heart * 0.52 * Math.sin(v * Math.PI);
+            const wave = 0.13 * jellyBody * v * Math.sin(h.ph * 1.6 - v * 5.2 + ti * 1.1);
+            const inward = -h.side * j.heart * 0.52 * jellyBody * Math.sin(v * Math.PI);
             const px = h.pos[0] + fx * bellR * 0.85 + wave + inward;
             const py = h.pos[1] - 0.03 - v * len;
-            const pz = h.pos[2] + 0.10 * Math.cos(ti * 1.7) * (1 - v);
+            const pz = h.pos[2] + 0.10 * jellyBody * Math.cos(ti * 1.7) * (1 - v);
             const k = (1.08 - 0.46 * v) * (0.76 + 0.30 * pulse);
             stamp(px, py, pz, glyphId(v < 0.25 ? "8" : v < 0.6 ? "o" : "|"),
                   k);
@@ -3053,10 +3111,14 @@ class ReefView {
           `memories ${sim.life.count}  |  age ${fmtAge(sim.life.ageNow(t))}  |  favourite rest ${favTxt}`,
           `sees ${vis.sees} ${dist}  |  cogs ${vis.cogs}`,
           `chose ${f.choice}` + (f.choice_why ? ` - ${f.choice_why}` : ""),
-          `reef: ${reefState.actor_mode} jelly unity ${reefState.jelly.unity.toFixed(2)} ` +
-            `pulse ${reefState.jelly.pulse_hz.toFixed(2)}Hz mem 0 | minnows ${reefState.school.mode} ` +
-            `${reefState.school.spread_rms.toFixed(2)}m | pings ` +
-            `${reefState.school.piece_pings}/${reefState.school.piece_needed}`,
+          reefState.actor_mode === "clownfish"
+            ? `reef: clownfish | minnows ${reefState.school.mode} ` +
+              `${reefState.school.spread_rms.toFixed(2)}m | pings ` +
+              `${reefState.school.piece_pings}/${reefState.school.piece_needed}`
+            : `reef: ${reefState.actor_mode} jelly unity ${reefState.jelly.unity.toFixed(2)} ` +
+              `pulse ${reefState.jelly.pulse_hz.toFixed(2)}Hz mem 0 | minnows ${reefState.school.mode} ` +
+              `${reefState.school.spread_rms.toFixed(2)}m | pings ` +
+              `${reefState.school.piece_pings}/${reefState.school.piece_needed}`,
         ],
         cols: [rgb(120, 132, 150), rgb(110, 180, 190),
                rgb(220, 180, 90), REEF_HUD],
@@ -3549,7 +3611,7 @@ if (window.matchMedia &&
 function saveSettings() {
   Object.assign(store.data.settings, {
     camera: ui.camera, zoom: ui.zoom, code: ui.code,
-    minnows: ui.minnows,
+    minnows: ui.minnows, jellyMount: sim.jelly.mount,
     theme: document.body.classList.contains("theme-bright")
       ? "bright" : "black",
     qualityTier: quality.tier,
@@ -3567,6 +3629,15 @@ const sim = new ReefSim(Number.isFinite(seedParam) && urlParams.has("seed")
   ? seedParam >>> 0 : 7, ui.minnows);
 sim.actorMode = ["clownfish", "jellyfish", "dual"].includes(urlParams.get("actor"))
   ? urlParams.get("actor") : "dual";
+/* jelly mount CLI: ?jelly-mount=clownfish|screen|free,
+   ?jelly-unmount, ?jelly-remount=clownfish|screen (native flags) */
+if (["clownfish", "screen", "free"].includes(settings.jellyMount))
+  sim.jelly.mount = settings.jellyMount;
+if (["clownfish", "screen", "free"].includes(urlParams.get("jelly-mount")))
+  sim.jelly.mount = urlParams.get("jelly-mount");
+if (urlParams.has("jelly-unmount")) sim.jelly.mount = "free";
+if (["clownfish", "screen"].includes(urlParams.get("jelly-remount")))
+  sim.jelly.mount = urlParams.get("jelly-remount");
 const tParam = Number(urlParams.get("t"));
 if (urlParams.has("t") && Number.isFinite(tParam) && tParam > 0)
   for (let i = 0, n = Math.round(tParam / STEP); i < n; i++) sim.step(STEP);
@@ -3782,10 +3853,10 @@ function initGlPaint() {
     uniform sampler2D uSharp, uNear, uFar, uRays;
     void main() {
       vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-      vec3 c = texture(uSharp, uv).rgb
+      vec3 c = 1.0 * texture(uSharp, uv).rgb
         + 0.6 * texture(uNear, uv).rgb
         + 0.5 * texture(uFar, uv).rgb
-        + 0.10 * texture(uRays, uv).rgb;
+        + 0.10 * texture(uRays, uv).rgb; /* v1.3 paint() exact */
       o = vec4(min(c, vec3(1.0)), 1.0);
     }`);
   if (!down || !blur || !rays || !comp) return null;
@@ -4030,9 +4101,9 @@ function paint(frame) {
      clunk. Scaling the quarter-size copy back up is the blur. */
   {
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.60 * gs; /* GLOW_NEAR */
+    ctx.globalAlpha = 0.60 * gs; /* GLOW_NEAR v1.3 */
     ctx.drawImage(glowLayer, drawX, drawY, drawW, drawH);
-    ctx.globalAlpha = 0.50 * gs; /* GLOW_FAR */
+    ctx.globalAlpha = 0.50 * gs; /* GLOW_FAR v1.3 */
     ctx.drawImage(glowLayer, drawX - drawW * 0.01, drawY - drawH * 0.01,
                   drawW * 1.02, drawH * 1.02);
     ctx.globalAlpha = 1;
@@ -4176,12 +4247,15 @@ function syncUi(frame) {
     `tail ${sim.fish.hz.toFixed(1)} Hz   speed ${sim.fish.speed().toFixed(2)}` +
     `   chars ${frame.charsCount}`); /* native note has no fps */
   setText(handleEl, HANDLE);
-  const statusText =
-    `${st.actor_mode === "dual" ? "all" : st.actor_mode} · jelly unity ${st.jelly.unity.toFixed(2)} ` +
-    `pulse ${st.jelly.pulse_hz.toFixed(2)}Hz mem 0 · minnows ${school.mode} · ` +
-    `devoured ${school.devoured} · plankton ${school.plankton_total} · ` +
-    `${Math.round(fpsMeasured)} fps · ${quality.name}` +
-    (ui.paused ? " · paused" : ""); /* native status line */
+  const statusText = st.actor_mode === "clownfish"
+    ? `clownfish · minnows ${school.mode} · devoured ${school.devoured} · ` +
+      `plankton ${school.plankton_total} · ${Math.round(fpsMeasured)} fps · ${quality.name}` +
+      (ui.paused ? " · paused" : "")
+    : `${st.actor_mode === "dual" ? "all" : st.actor_mode} · jelly ${st.jelly.mount} unity ${st.jelly.unity.toFixed(2)} ` +
+      `pulse ${st.jelly.pulse_hz.toFixed(2)}Hz mem 0 · minnows ${school.mode} · ` +
+      `devoured ${school.devoured} · plankton ${school.plankton_total} · ` +
+      `${Math.round(fpsMeasured)} fps · ${quality.name}` +
+      (ui.paused ? " · paused" : ""); /* native status line */
   setText(statusEl, statusText);
   /* native app_status_scale: shrink just enough to fit, never clip */
   const winW = document.getElementById("window").clientWidth || 540;
@@ -4286,6 +4360,12 @@ document.addEventListener("keydown", (e) => {
     ui.paused = !ui.paused; renderOnce(true);
   } else if (k === "j") {
     setActor(sim.actorMode === "jellyfish" ? "dual" : "jellyfish");
+  } else if (k === "u") {
+    sim.jelly.mount = "free"; saveSettings(); renderOnce(true);
+  } else if (k === "m") {
+    sim.jelly.mount = sim.jelly.mount === "clownfish"
+      ? "screen" : "clownfish";
+    saveSettings(); renderOnce(true);
   } else if (k === "c") codeBtn.click();
   else if (k === "t") toggleTheme();
   else if (k === "f") toggleFullscreen();
@@ -4440,4 +4520,10 @@ window.TheReefCode = {
   get frameMs() { return frameMsMeasured; },
   state: () => sim.state(),
   spawnMorsel: () => { if (!sim.morsel) sim.spawnMorsel(); },
+  /* jelly mount CLI (console): jellyUnmount(), jellyRemount("screen") */
+  jellyMount: (m) => ["clownfish", "screen", "free"].includes(m)
+    ? (sim.jelly.mount = m, saveSettings(), renderOnce(true), m) : null,
+  jellyUnmount: () => window.TheReefCode.jellyMount("free"),
+  jellyRemount: (m) => ["clownfish", "screen"].includes(m)
+    ? window.TheReefCode.jellyMount(m) : null,
 };
