@@ -1272,7 +1272,7 @@ class ReefSim {
     /* v1.7 preview: actor choice. Jellyfish hold NO memory bank and
        write nothing to store/life/bank; their mind is the reef state
        right now, read fresh every step (dual unison, no loop). */
-    this.actorMode = "dual"; /* clownfish | jellyfish | dual */
+    this.actorMode = "clownfish"; /* clownfish | jellyfish | dual — public page defaults on the clownfish (Gary) */
     /* spawn high and behind, clear of the clownfish — never on him */
     this.jelly = { phase: 0, unity: 0.5, pulseHz: 0.3, sep: 2.3,
       heart: 0, centre: [0, 0.85, -0.85],
@@ -3671,7 +3671,7 @@ const seedParam = Number(urlParams.get("seed"));
 const sim = new ReefSim(Number.isFinite(seedParam) && urlParams.has("seed")
   ? seedParam >>> 0 : 7, ui.minnows);
 sim.actorMode = ["clownfish", "jellyfish", "dual"].includes(urlParams.get("actor"))
-  ? urlParams.get("actor") : "dual";
+  ? urlParams.get("actor") : "clownfish";
 /* jelly mount CLI: ?jelly-mount=clownfish|screen|free,
    ?jelly-unmount, ?jelly-remount=clownfish|screen (native flags) */
 if (["clownfish", "screen", "free", "hidden"].includes(settings.jellyMount))
