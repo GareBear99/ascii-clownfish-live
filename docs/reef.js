@@ -2283,6 +2283,12 @@ class ReefView {
     const facing = ease((-sYaw * cPitch - 0.35) / 0.45);
     const shineK = 0.25 + 0.75 * facing;
     const stride = q.stride;
+    /* zoom density: the body/fin point cloud is fixed, so at 150%
+       zoom the points spread thinner than one per glyph cell and
+       the fish breaks apart into holes. Splat each body/fin point
+       over a footprint that grows with user zoom (3x3 from 135%,
+       5x5 from 240%); the 100% paint is untouched. */
+    const splatR = userZoom >= 2.4 ? 2 : userZoom >= 1.35 ? 1 : 0;
 
     /* body: flat points, fully inline stamp */
     {
@@ -2298,9 +2304,8 @@ class ReefView {
         const sy = midY - shrink *
           (m10 * lx + m11 * ly + m12 * lz + tY - centre[1]);
         const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
-        if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
-        const i = r * cols + c;
-        if (vz >= zbuf[i]) continue;
+        if (c < -splatR || c >= cols + splatR ||
+            r < -splatR || r >= rows + splatR) continue;
         const nx = flat[o + 4], ny = flat[o + 5], nz = flat[o + 6];
         let lit = nx * llx + ny * lly + nz * llz;
         lit = lit < 0 ? 0 : lit > 1 ? 1 : lit;
@@ -2321,25 +2326,33 @@ class ReefView {
         lum += 0.3 * shine;
         if (lum > 1) lum = 1;
         const rampIdx = Math.floor((1 - lum) ** 1.3 * (RAMP.length - 1));
-        chars[i] = RAMP_G[rampIdx < 0 ? 0 :
+        const glyph = RAMP_G[rampIdx < 0 ? 0 :
           rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
-        const i3 = i * 3;
         let cr = flat[o + 7] * toneK + shineAdd;
         let cg = flat[o + 8] * toneK + shineAdd;
         let cb = flat[o + 9] * toneK + shineAdd;
-        ink[i3] = cr > 1 ? 1 : cr;
-        ink[i3 + 1] = cg > 1 ? 1 : cg;
-        ink[i3 + 2] = cb > 1 ? 1 : cb;
-        owner[i] = FISH;
-        zbuf[i] = vz;
-        dmap[i] = vz;
+        cr = cr > 1 ? 1 : cr; cg = cg > 1 ? 1 : cg; cb = cb > 1 ? 1 : cb;
+        for (let dy = -splatR; dy <= splatR; dy++)
+        for (let dx = -splatR; dx <= splatR; dx++) {
+          const cc = c + dx;
+          const rr = r + dy;
+          if (cc < 0 || cc >= cols || rr < 0 || rr >= rows) continue;
+          const i = rr * cols + cc;
+          if (vz >= zbuf[i]) continue;
+          chars[i] = glyph;
+          const i3 = i * 3;
+          ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+          owner[i] = FISH;
+          zbuf[i] = vz;
+          dmap[i] = vz;
+        }
       }
     }
 
     /* scalar stamp through M for fins and eyes (ray = line glyph
        from p towards q, like the fin sheets) */
     const stampM = (px, py, pz, qx, qy, qz, cr, cg, cb, lum, kind,
-                    isRay) => {
+                    isRay, doSplat) => {
       const lx = px > TAIL_ROOT ? bodyEnd + px - TAIL_ROOT
                                 : reachAt(px + 0.45) - 0.45;
       const vz = m20 * lx + m21 * py + m22 * pz + tZ;
@@ -2349,11 +2362,17 @@ class ReefView {
       const sy = midY - shrink *
         (m10 * lx + m11 * py + m12 * pz + tY - centre[1]);
       const c = Math.floor(sx / CW), r = Math.floor(sy / CH);
-      if (c < 0 || c >= cols || r < 0 || r >= rows) return;
-      const i = r * cols + c;
-      if (vz >= zbuf[i]) return;
+      const sr = doSplat ? splatR : 0;
+      if (c < -sr || c >= cols + sr || r < -sr || r >= rows + sr) return;
       let g;
-      if (isRay) {
+      if (isRay && sr > 0) {
+        /* zoomed fin: line glyphs (- / \) leave black gaps between
+           strokes and the fin reads broken; use the solid ramp
+           glyph at this density instead */
+        const rampIdx = Math.floor((1 - lum) ** 1.3 * (RAMP.length - 1));
+        g = RAMP_G[rampIdx < 0 ? 0 :
+          rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
+      } else if (isRay) {
         const lqx = qx > TAIL_ROOT ? bodyEnd + qx - TAIL_ROOT
                                    : reachAt(qx + 0.45) - 0.45;
         const qvz = m20 * lqx + m21 * qy + m22 * qz + tZ;
@@ -2368,12 +2387,20 @@ class ReefView {
         g = RAMP_G[rampIdx < 0 ? 0 :
           rampIdx > RAMP.length - 1 ? RAMP.length - 1 : rampIdx];
       }
-      chars[i] = g;
-      const i3 = i * 3;
-      ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
-      owner[i] = kind;
-      zbuf[i] = vz;
-      dmap[i] = vz;
+      for (let dy = -sr; dy <= sr; dy++)
+      for (let dx = -sr; dx <= sr; dx++) {
+        const cc = c + dx;
+        const rr = r + dy;
+        if (cc < 0 || cc >= cols || rr < 0 || rr >= rows) continue;
+        const i = rr * cols + cc;
+        if (vz >= zbuf[i]) continue;
+        chars[i] = g;
+        const i3 = i * 3;
+        ink[i3] = cr; ink[i3 + 1] = cg; ink[i3 + 2] = cb;
+        owner[i] = kind;
+        zbuf[i] = vz;
+        dmap[i] = vz;
+      }
     };
 
     /* tail walk: the fin blade bends with the wave, does not stretch */
@@ -2401,13 +2428,14 @@ class ReefView {
       const pt = FIN_PTS[pi];
       finPoint(pt, t, tailWalk, tailSway, phase, hzK, finP, finQ);
       stampM(finP[0], finP[1], finP[2], finQ[0], finQ[1], finQ[2],
-        pt.col[0], pt.col[1], pt.col[2], pt.lum, FIN, true);
+        pt.col[0], pt.col[1], pt.col[2], pt.lum, FIN, true, true);
     }
     const eyeStride = stride > 2 ? 2 : 1;
     for (let pi = 0; pi < EYE_PTS.length; pi += eyeStride) {
       const pt = EYE_PTS[pi];
       stampM(pt.s - 0.45, pt.y, pt.z + swayAt(pt, phase, hzK) - 0.004,
-        0, 0, 0, pt.col[0], pt.col[1], pt.col[2], pt.lum, FISH, false);
+        0, 0, 0, pt.col[0], pt.col[1], pt.col[2], pt.lum, FISH, false,
+        false);
     }
 
     /* rocks + anemone foot: static world points through V only */
