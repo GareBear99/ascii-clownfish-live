@@ -2272,10 +2272,15 @@ class ReefView {
       return reach[i] + (reach[i + 1] - reach[i]) * (fr - i);
     };
     const bodyEnd = reachAt(0.98) - 0.45;
-    /* zoom density tier: sample the exact fish surface 2x from
-       130% zoom, 3x from 210% — shape/stripes/fin lines exact,
-       no splat. 100% uses the original cloud untouched. */
-    const densityK = userZoom >= 2.1 ? 3 : userZoom >= 1.3 ? 2 : 1;
+    /* Density tier follows EFFECTIVE projected scale, not user
+       zoom alone: clownfish-only lean-in (cam.zoom to 1.34) at
+       100% already projects the flank wider than the v1.3 frame,
+       so the fixed cloud's theta rows spread past one glyph row
+       and fin line-glyphs showed through / over the side. Sample
+       the exact surface 2x from scale 600, 3x from 1300 (and at
+       the old user-zoom tiers) — shape/stripes exact, no splat. */
+    const densityK = userZoom >= 2.1 || scale >= 1300 ? 3
+      : userZoom >= 1.3 || scale >= 600 ? 2 : 1;
     const bodyNS = 131 * densityK + 1;
     const reachS = this._reachS, swayS = this._swayS;
     for (let i = 0; i < bodyNS; i++) {
@@ -2383,6 +2388,10 @@ class ReefView {
       if (c < 0 || c >= cols || r < 0 || r >= rows) return;
       const i = r * cols + c;
       if (vz >= zbuf[i]) return;
+      /* fins never overwrite the solid flank: their thin line
+         glyphs over a body cell read as obstruction/holes in the
+         side. Fin sheets still show outside the silhouette. */
+      if (kind === FIN && owner[i] === FISH) return;
       let g;
       if (isRay) {
         const lqx = qx > TAIL_ROOT ? bodyEnd + qx - TAIL_ROOT
