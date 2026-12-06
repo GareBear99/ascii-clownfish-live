@@ -1278,10 +1278,11 @@ class ReefSim {
       heart: 0, centre: [0, 0.85, -0.85],
       a: [-1.15, 0.85, -0.85], b: [1.15, 0.85, -0.85],
       signalA: 0, signalB: 0, activity: 0,
-      /* mount (Gary CLI, native twin): clownfish default composed
-         behind/above him; screen anchored to frame; free unmounted
-         own drift in a bounded tank, constant size, no follow */
-      mount: "clownfish", vel: [0.07, 0.03, 0.02] };
+      /* mount (Gary CLI, native twin): DEFAULT UNMOUNTED (free) —
+         own drift in a bounded tank, constant size, follows
+         neither clownfish nor screen. Mounting is opt-in:
+         clownfish composed behind/above him, screen anchored. */
+      mount: "free", vel: [0.07, 0.03, 0.02] };
     this._pose = { place: [0, 0, 0], yaw: 0, pitch: 0 };
     const { place, yaw, pitch } = this.fish.poseInto(this._pose);
     for (let i = 0; i < 240; i++)
@@ -2082,7 +2083,7 @@ class ReefView {
       camZ = sim.jelly.centre[2]; lead = 0; zoom = 0.92 * userZoom;
     } else if (sim.actorMode === "dual") {
       /* ALL default composition (Gary reset): pulled back so the
-         clownfish is NOT zoomed in and the mounted jelly pair fits
+         clownfish is NOT zoomed in and the unmounted jelly pair fits
          whole behind/above him. Fixed base zoom — the clownfish
          swimmer lean-in (cam.zoom up to 1.34) is clownfish-only. */
       const cam = sim.camera;
@@ -3673,9 +3674,9 @@ const sim = new ReefSim(Number.isFinite(seedParam) && urlParams.has("seed")
 sim.actorMode = ["clownfish", "jellyfish", "dual"].includes(urlParams.get("actor"))
   ? urlParams.get("actor") : "clownfish";
 /* jelly mount CLI: ?jelly-mount=clownfish|screen|free,
-   ?jelly-unmount, ?jelly-remount=clownfish|screen (native flags) */
-if (["clownfish", "screen", "free", "hidden"].includes(settings.jellyMount))
-  sim.jelly.mount = settings.jellyMount;
+   ?jelly-unmount, ?jelly-remount=clownfish|screen (native flags).
+   Default spawn is UNMOUNTED (free) whatever a previous session
+   saved — only an explicit jelly URL param mounts/hides them. */
 if (["clownfish", "screen", "free", "hidden"].includes(urlParams.get("jelly-mount")))
   sim.jelly.mount = urlParams.get("jelly-mount");
 if (urlParams.has("jelly-unmount")) sim.jelly.mount = "free";
@@ -3683,13 +3684,13 @@ if (urlParams.has("jelly-hide")) sim.jelly.mount = "hidden";
 if (["clownfish", "screen"].includes(urlParams.get("jelly-remount")))
   sim.jelly.mount = urlParams.get("jelly-remount");
 /* ALL default spawn is the reset composition: 100% zoom and the
-   pair mounted, whatever a previous session saved — explicit
-   jelly URL params above still win. */
+   pair unmounted (free), whatever a previous session saved —
+   explicit jelly URL params above still win. */
 if (sim.actorMode === "dual" &&
     !urlParams.has("jelly-mount") && !urlParams.has("jelly-unmount") &&
     !urlParams.has("jelly-hide") && !urlParams.has("jelly-remount")) {
   ui.zoom = 1;
-  sim.jelly.mount = "clownfish";
+  sim.jelly.mount = "free";
 }
 const tParam = Number(urlParams.get("t"));
 if (urlParams.has("t") && Number.isFinite(tParam) && tParam > 0)
@@ -4373,9 +4374,9 @@ cameraBtns.forEach((b) => b.addEventListener("click", () => {
 function setActor(mode) {
   /* ALL is a proper reset, every click, even when already in ALL:
      default zoom (100%, clownfish not zoomed in), clownfish
-     camera snapped to the fish, jellyfish mounted on the
-     clownfish and re-spawned high/behind him. Jellyfish-only
-     likewise unhides the pair it is asking to see. */
+     camera snapped to the fish, jellyfish back to the default
+     UNMOUNTED (free) state and re-spawned high/behind him.
+     Jellyfish-only likewise unhides the pair it asks to see. */
   if (mode === "dual") {
     ui.zoom = 1;
     const f = sim.fish, cam = sim.camera;
@@ -4387,7 +4388,7 @@ function setActor(mode) {
      sim.jelly.mount === "free"));
   if (restoreJelly) {
     const f = sim.fish.p, j = sim.jelly;
-    j.mount = "clownfish";
+    j.mount = "free";
     j.centre = [f[0], f[1] + 0.95, Math.min(f[2] - 0.9, -0.75)];
     j.a = [j.centre[0] - j.sep / 2, j.centre[1], j.centre[2]];
     j.b = [j.centre[0] + j.sep / 2, j.centre[1], j.centre[2]];
