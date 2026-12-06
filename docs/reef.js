@@ -2710,6 +2710,29 @@ class ReefView {
             const lo = (i * SAMPLES + sIdx) * 4;
             const vz = line[lo + 2], idx = rowBase + c;
             if (vz >= zbuf[idx]) continue;
+            /* fin clean-up (Gary): the clownfish holds the front
+               layer against the anemone. An arm behind him must be
+               clearly nearer to paint over body/fin cells, and arm
+               cells right beside a fin ray (either fin type) are
+               dimmed hard when the arm is behind that fin, so the
+               pale anemone stops filling the gaps between rays and
+               blooming over the fin. Arms genuinely in front of
+               the fin still cross it. */
+            const own = owner[idx];
+            if ((own === FISH || own === FIN || own === PECT) &&
+                vz >= zbuf[idx] - 0.06) continue;
+            let finHalo = 1;
+            if (own !== FISH && own !== FIN && own !== PECT) {
+              const nb = [c > 0 ? idx - 1 : -1,
+                          c < cols - 1 ? idx + 1 : -1,
+                          r > 0 ? idx - cols : -1,
+                          r < rows - 1 ? idx + cols : -1];
+              for (let ni = 0; ni < 4; ni++) {
+                const n = nb[ni];
+                if (n >= 0 && (owner[n] === FIN || owner[n] === PECT) &&
+                    vz > zbuf[n] - 0.06) { finHalo = 0.22; break; }
+              }
+            }
             const ox = bestOx[bi], oy = bestOy[bi];
             const shrink = scaleD / (CAM_D + vz);
             const rad = Math.max(tab.thick[sIdx] * shrink, 1);
@@ -2734,9 +2757,9 @@ class ReefView {
             const shineK2 = shine * (rim ? 0.62 : 0.34);
             chars[idx] = g;
             const i3 = idx * 3;
-            let cr = tab.baseR[sIdx] * depth * k + GLOW_INK[0] * shineK2;
-            let cg = tab.baseG[sIdx] * depth * k + GLOW_INK[1] * shineK2;
-            let cb = tab.baseB[sIdx] * depth * k + GLOW_INK[2] * shineK2;
+            let cr = (tab.baseR[sIdx] * depth * k + GLOW_INK[0] * shineK2) * finHalo;
+            let cg = (tab.baseG[sIdx] * depth * k + GLOW_INK[1] * shineK2) * finHalo;
+            let cb = (tab.baseB[sIdx] * depth * k + GLOW_INK[2] * shineK2) * finHalo;
             ink[i3] = cr > 1 ? 1 : cr;
             ink[i3 + 1] = cg > 1 ? 1 : cg;
             ink[i3 + 2] = cb > 1 ? 1 : cb;
