@@ -4323,8 +4323,17 @@ cameraBtns.forEach((b) => b.addEventListener("click", () => {
    jellyfish/all from clownfish-only re-spawns the pair
    high/behind the clownfish. */
 function setActor(mode) {
-  if (sim.actorMode === "clownfish" && mode !== "clownfish") {
+  /* ALL must always go back to ALL: clownfish + jellyfish mounted
+     and visible, even if the pair was hidden/unmounted or the
+     clownfish-only actor was showing. Jellyfish-only likewise
+     unhides the pair it is asking to see. */
+  const restoreJelly = mode !== "clownfish" &&
+    (sim.actorMode === "clownfish" || sim.jelly.mount === "hidden" ||
+     sim.jelly.mount === "free" ||
+     (mode === "dual" && sim.jelly.mount !== "clownfish"));
+  if (restoreJelly) {
     const f = sim.fish.p, j = sim.jelly;
+    j.mount = "clownfish";
     j.centre = [f[0], f[1] + 0.95, Math.min(f[2] - 0.9, -0.75)];
     j.a = [j.centre[0] - j.sep / 2, j.centre[1], j.centre[2]];
     j.b = [j.centre[0] + j.sep / 2, j.centre[1], j.centre[2]];
