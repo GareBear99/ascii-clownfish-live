@@ -2056,13 +2056,20 @@ class ReefView {
     } else if (sim.actorMode === "jellyfish") {
       camX = sim.jelly.centre[0]; camY = sim.jelly.centre[1] - 0.15;
       camZ = sim.jelly.centre[2]; lead = 0; zoom = 0.92 * userZoom;
-    } else {
-      /* ALL and clownfish share the clean v1.3 clownfish camera;
-         in ALL the jelly pair is composed behind/above him. */
+    } else if (sim.actorMode === "dual") {
+      /* ALL default composition (Gary reset): pulled back so the
+         clownfish is NOT zoomed in and the mounted jelly pair fits
+         whole behind/above him. Fixed base zoom — the clownfish
+         swimmer lean-in (cam.zoom up to 1.34) is clownfish-only. */
       const cam = sim.camera;
       camX = cam.x; camY = 0.62 * cam.y - 0.10; camZ = cam.z;
       lead = 0.11 * cam.lead;
-      /* clean v1.3 clownfish composition: fish large in frame */
+      zoom = (this.wide ? 0.72 : 0.74) * userZoom;
+    } else {
+      /* clownfish-only: clean v1.3 clownfish camera, fish large */
+      const cam = sim.camera;
+      camX = cam.x; camY = 0.62 * cam.y - 0.10; camZ = cam.z;
+      lead = 0.11 * cam.lead;
       zoom = cam.zoom * userZoom; /* v1.3 swimmer zoom only, no floor */
     }
     scale *= zoom;
@@ -3643,6 +3650,15 @@ if (urlParams.has("jelly-unmount")) sim.jelly.mount = "free";
 if (urlParams.has("jelly-hide")) sim.jelly.mount = "hidden";
 if (["clownfish", "screen"].includes(urlParams.get("jelly-remount")))
   sim.jelly.mount = urlParams.get("jelly-remount");
+/* ALL default spawn is the reset composition: 100% zoom and the
+   pair mounted, whatever a previous session saved — explicit
+   jelly URL params above still win. */
+if (sim.actorMode === "dual" &&
+    !urlParams.has("jelly-mount") && !urlParams.has("jelly-unmount") &&
+    !urlParams.has("jelly-hide") && !urlParams.has("jelly-remount")) {
+  ui.zoom = 1;
+  sim.jelly.mount = "clownfish";
+}
 const tParam = Number(urlParams.get("t"));
 if (urlParams.has("t") && Number.isFinite(tParam) && tParam > 0)
   for (let i = 0, n = Math.round(tParam / STEP); i < n; i++) sim.step(STEP);
@@ -4323,14 +4339,20 @@ cameraBtns.forEach((b) => b.addEventListener("click", () => {
    jellyfish/all from clownfish-only re-spawns the pair
    high/behind the clownfish. */
 function setActor(mode) {
-  /* ALL must always go back to ALL: clownfish + jellyfish mounted
-     and visible, even if the pair was hidden/unmounted or the
-     clownfish-only actor was showing. Jellyfish-only likewise
-     unhides the pair it is asking to see. */
-  const restoreJelly = mode !== "clownfish" &&
+  /* ALL is a proper reset, every click, even when already in ALL:
+     default zoom (100%, clownfish not zoomed in), clownfish
+     camera snapped to the fish, jellyfish mounted on the
+     clownfish and re-spawned high/behind him. Jellyfish-only
+     likewise unhides the pair it is asking to see. */
+  if (mode === "dual") {
+    ui.zoom = 1;
+    const f = sim.fish, cam = sim.camera;
+    cam.x = f.p[0]; cam.y = f.p[1]; cam.z = f.p[2];
+    cam.lead = Math.cos(f.a);
+  }
+  const restoreJelly = mode === "dual" || (mode !== "clownfish" &&
     (sim.actorMode === "clownfish" || sim.jelly.mount === "hidden" ||
-     sim.jelly.mount === "free" ||
-     (mode === "dual" && sim.jelly.mount !== "clownfish"));
+     sim.jelly.mount === "free"));
   if (restoreJelly) {
     const f = sim.fish.p, j = sim.jelly;
     j.mount = "clownfish";
