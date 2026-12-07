@@ -186,11 +186,30 @@ not interfere. The starfish starts as a cube on his bed, and as he feeds
 his arms grow out of him, until he is grown, moving by his own will in
 the least steps to what he wants.
 
-The sand bed, Carlos, and the starfish each have their own toggle, live
-with no restart: sand bed on or off, Carlos in or out, starfish in or
-out. Here they are at home together, then each toggle switched in turn:
+The sand bed toggle is the spectator toggle: it switches the view to
+the sand bed home and back to the clownfish, it never removes the sand
+bed (removal is a CLI command only). Carlos and the starfish each have
+their own toggle, live with no restart. Mussels show full on the sand
+bed and minnows views, reduced in full reef, hidden on the clownfish,
+with a CLI toggle (`--no-mussels`). Whose dominant in front on the
+sand bed, Carlos or the starfish, swaps by CLI
+(`--sandbed-front carlos`). Here they are at home together:
 
 ![Carlos the crab and the starfish at home on the sand bed, with the sand bed, Carlos, and starfish toggles](sandbed-carlos-starfish-toggles.gif)
+
+## The sea serpent
+
+Way above the reef, a gigantic black-and-white banded sea serpent
+passes rarely and slowly, arching above the anemone, its body
+reading like the 3D fish as anemone fringe. It is either the sea
+serpent or the jellyfish, never both. Its underlying purpose is ritual time continuity:
+later it can be used to keep time on intervals in the tank, its
+rare pass the tank's ritual clock. Toggle it with the
+`serpent` button, key `e`, or `--no-serpent` on the CLI. Here is
+one full pass, start to finish: before, head entering, full arch
+above the anemone, tail leaving, after.
+
+![Sea serpent pass start to finish](sea-serpent-start-to-finish-20261207-170942.gif)
 
 ## What the fish sees
 
@@ -389,6 +408,33 @@ install && npm start` is the way in, and the sidecar alone
 (`python3 reef-code/app/reef_server.py`) runs the same glass UI anywhere
 Python does. See `reef-code/README.md`.
 
+
+### Desktop v0.1.9 — download
+
+**Download:** https://github.com/GareBear99/ascii-clownfish-live/releases/tag/desktop-v0.1.9
+(macOS Intel/Apple Silicon, Windows, Linux; unsigned).
+
+Everything in the desktop reef: the clownfish default on launch with
+its memory and priority view (small out-of-focus starfish, sand bed
+and Carlos auto-hidden there); up to ten sentinel minnows, each
+sensing, self-checking, holding instead of guessing, fusing a
+collective fact only when at least two agree, deca swap pointer at
+ten; the sand bed home with Carlos spectating and the starfish
+lineage solver; a declared spectator view naming who you are viewing
+(clownfish, minnows, sand bed, full reef), camera pan between
+minnows and sand bed with the clownfish skipping straight to its
+default; auto spectator with the cleanest views, elongated clownfish,
+long moments on minnows to sand bed when there is action, returning
+through the minnows, and any manual actor choice stopping auto; the
+sea serpent above, or the jellyfish, never both. Fullscreen has no
+cutoff line, the exit-wallpaper pill appears only when the mouse hits
+the corner, and it runs as wallpaper behind the desktop icons.
+Memory is compacted into memory cards and gzipped toward the 99-year
+goal. Controls: spectator next/previous and direct actor keys, `b`
+sand bed view, `k` Carlos, `s` starfish, `a` auto spectator, `e`
+sea serpent; CLI toggles for mussels, sandbed front, serpent, and
+sand bed removal.
+
 ## Run it (Mac)
 
 1. Get it. Open Terminal and run:
@@ -537,6 +583,11 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 ## Versions
 
+- desktop v0.1.9 — camera pan minnows to sand bed, clownfish skip
+  to default, sandbed-front CLI, mussel visibility, auto spectator,
+  exact sea serpent arching above the anemone (ritual time
+  continuity), serpent or jellyfish never both. Download above.
+
 - v1.6.0 — featherweight. One native C binary, no Electron, no
   sidecar: 183 KB, 60 fps on an Intel Mac mini at about 5–8% CPU and
   35 MB RAM. Code panel off by default. The web version opens
@@ -563,14 +614,3 @@ Thank you to sapozhkov for making the original and sharing the code.
 
 See `CHANGELOG.md` for the full history.
 
-## The sea serpent
-
-Way above the reef, a gigantic black-and-white banded sea serpent
-passes rarely and slowly, arching above the anemone, its body
-reading like the 3D fish as anemone fringe. It is either the sea
-serpent or the jellyfish, never both. Toggle it with the
-`serpent` button, key `e`, or `--no-serpent` on the CLI. Here is
-one full pass, start to finish: before, head entering, full arch
-above the anemone, tail leaving, after.
-
-![Sea serpent pass start to finish](sea-serpent-start-to-finish-20261207-170942.gif)
