@@ -60,8 +60,10 @@ The water is alive too. Plankton hangs in it, hundreds of small motes,
 the glow dots that light up as a fish rushes by. And when the clownfish
 swims fast he sheds a wake behind his tail, sparks that drift and fade.
 
-And down on the sand a starfish is coming soon — he starts as a cube on
-his bed and grows his arms as he feeds, until he is grown. A jellyfish is
+And down on the sand bed — their home — live Carlos the crab and the
+starfish. Carlos spectates from his burrow. The starfish starts as a cube
+on his bed and grows his arms as he feeds, until he is grown. The sand
+bed, Carlos, and the starfish each have their own toggle. A jellyfish is
 coming too: her toggle is already in The Reef Code window, waiting.
 
 It lasts. The clownfish makes about 30,100 memories a day if he runs all
@@ -174,9 +176,21 @@ clownfish alike, lighting up as they pass.
 
 ![The plankton all through the water in the whole reef](live-clownfish-reef.gif)
 
-And down on the sand, a starfish is coming soon. He starts as a cube on
-his bed, and as he feeds his arms grow out of him, until he is grown,
-moving by his own will in the least steps to what he wants.
+## The sand bed — Carlos the crab and the starfish
+
+Down on the bottom, the sand bed is their home: one pale home ground
+holding both Carlos's burrow and the starfish's bed.
+
+Carlos the crab spectates from the sand — he watches the reef, he does
+not interfere. The starfish starts as a cube on his bed, and as he feeds
+his arms grow out of him, until he is grown, moving by his own will in
+the least steps to what he wants.
+
+The sand bed, Carlos, and the starfish each have their own toggle, live
+with no restart: sand bed on or off, Carlos in or out, starfish in or
+out. Here they are at home together, then each toggle switched in turn:
+
+![Carlos the crab and the starfish at home on the sand bed, with the sand bed, Carlos, and starfish toggles](sandbed-carlos-starfish-toggles.gif)
 
 ## What the fish sees
 
@@ -467,6 +481,7 @@ morsels it ate. Two different seeds must give two different swims.
 - `live-clownfish-minnows.gif` — the minnow school, darting together (the newest addition to the aquarium)
 - `live-clownfish-plankton.gif` — the plankton, flashing as the fish rushes by (the glow dots in the water)
 - `live-clownfish-reef.gif` — the whole reef, the plankton all through the water around the minnows and the clownfish
+- `sandbed-carlos-starfish-toggles.gif` — Carlos the crab and the starfish at home on the sand bed, with the sand bed, Carlos, and starfish toggles switched in turn
 - `choice_check.py` — the choice distribution check (long run + memory round-trip)
 - `choice_moments.py` — find the choice moments in a long run (ignores, passes, give-ups)
 - `render_choice_gif.py` — render the choice GIF (finds a window with an ignore + a hunt)
