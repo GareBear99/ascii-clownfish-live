@@ -562,3 +562,15 @@ Thank you to sapozhkov for making the original and sharing the code.
 - v1.0.0 — the working original. Memory: none, it starts fresh every run.
 
 See `CHANGELOG.md` for the full history.
+
+## The sea serpent
+
+Way above the reef, a gigantic black-and-white banded sea serpent
+passes rarely and slowly, arching above the anemone, its body
+reading like the 3D fish as anemone fringe. It is either the sea
+serpent or the jellyfish, never both. Toggle it with the
+`serpent` button, key `e`, or `--no-serpent` on the CLI. Here is
+one full pass, start to finish: before, head entering, full arch
+above the anemone, tail leaving, after.
+
+![Sea serpent pass start to finish](sea-serpent-start-to-finish-20261207-170942.gif)
