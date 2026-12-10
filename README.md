@@ -197,17 +197,34 @@ sand bed, Carlos or the starfish, swaps by CLI
 
 ![Carlos the crab and the starfish at home on the sand bed, with the sand bed, Carlos, and starfish toggles](sandbed-carlos-starfish-toggles.gif)
 
-## The sea serpent
+## The sea serpent — the tank's ritual clock
 
-Way above the reef, a gigantic black-and-white banded sea serpent
-passes rarely and slowly, arching above the anemone, its body
-reading like the 3D fish as anemone fringe. It is either the sea
-serpent or the jellyfish, never both. Its underlying purpose is ritual time continuity:
-later it can be used to keep time on intervals in the tank, its
-rare pass the tank's ritual clock. Toggle it with the
-`serpent` button, key `e`, or `--no-serpent` on the CLI. Here is
-one full pass, start to finish: before, head entering, full arch
-above the anemone, tail leaving, after.
+Way above the reef passes the sea serpent: the exact original gigantic
+black-and-white banded sand-snake, arching above the anemone, mostly out
+of frame so it reads far larger than the room. It is not decoration and
+it is not a predator. **Its purpose is ritual time continuity.**
+
+The serpent's rare, regular pass is the tank's ritual clock. One
+60-second crossing every 4 minutes marks time in the reef the way a bell
+marks the hour: you can tell where you are in the tank's rhythm by
+whether the serpent is passing, which way it is travelling, and how
+long until it returns. Later, that same interval can be used to keep
+time on intervals inside the tank, with other reef events timed against
+the serpent's pass instead of against a wall clock.
+
+Today the pass itself is the clock: first pass 45 seconds after launch,
+then a 60-second crossing every 240 seconds, passes alternating
+direction, head to tail fully out of frame before the pass ends — it
+always shows up for exactly 60 seconds and never snap-disappears
+mid-crossing. It never occludes the clownfish and the auto spectator
+does not chase it. It has no memory, no choices, and no appetite: a
+passing shadow of a much bigger world, keeping the reef's time.
+
+The serpent and the jellyfish are either/or, never both: turning one on
+forces the other off. Toggle the serpent with the `serpent` button, key
+`e`, or CLI `--no-serpent`. Jellyfish are not in the current desktop
+build yet. Here is one full pass, start to finish: before, head
+entering, full arch above the anemone, tail leaving, after.
 
 ![Sea serpent pass start to finish](sea-serpent-start-to-finish-20261207-170942.gif)
 
